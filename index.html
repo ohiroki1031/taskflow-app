@@ -48,7 +48,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      max-width: 900px;
+      max-width: 1080px;
       margin: 0 auto;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
@@ -80,7 +80,6 @@
     .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
     .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
 
-    /* 「＋ 追加」ボタンをウェブ・スマホ共通で大きくする */
     #openAddBtn {
       min-height: 44px;
       padding: 10px 20px;
@@ -89,11 +88,9 @@
       border-radius: 12px;
       letter-spacing: 0.02em;
     }
-    #openAddBtn:hover {
-      filter: brightness(0.95);
-    }
+    #openAddBtn:hover { filter: brightness(0.95); }
 
-    main { max-width: 900px; margin: 14px auto 0; padding: 0 14px; }
+    main { max-width: 1080px; margin: 14px auto 0; padding: 0 14px; }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -110,7 +107,7 @@
       font-size: 14px;
       font-family: inherit;
     }
-    textarea { min-height: 76px; resize: vertical; }
+    textarea { min-height: 70px; resize: vertical; }
     .chip {
       border: 1px solid var(--border);
       background: var(--surface);
@@ -123,6 +120,24 @@
     }
     .chip.active { background: var(--danger-soft); color: var(--danger); border-color: #fca5a5; }
 
+    .view-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .view-switch button {
+      border: 0;
+      background: transparent;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .view-switch button.active { background: var(--accent); color: #fff; }
+
     /* 色ラベル（凡例） */
     .legend {
       display: flex;
@@ -134,27 +149,12 @@
       color: var(--muted);
       margin-bottom: 10px;
     }
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .legend-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      display: inline-block;
-    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
     .legend-dot.high { background: var(--prio-high); }
     .legend-dot.medium { background: var(--prio-med); }
     .legend-dot.low { background: var(--prio-low); }
-    .legend-pill {
-      background: var(--danger);
-      color: #fff;
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 999px;
-    }
+    .legend-pill { background: var(--danger); color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 999px; }
 
     .list { display: flex; flex-direction: column; gap: 10px; }
     .card {
@@ -162,7 +162,7 @@
       border: 1px solid var(--border);
       border-left: 6px solid var(--prio-med);
       border-radius: var(--radius);
-      padding: 12px 14px;
+      padding: 13px 14px;
       box-shadow: var(--shadow);
       display: flex;
       gap: 12px;
@@ -174,21 +174,43 @@
 
     .card-body { flex: 1; min-width: 0; }
     .card-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .card-title { font-weight: 700; font-size: 15px; word-break: break-word; }
+    .card-title { font-weight: 700; font-size: 16px; word-break: break-word; }
+
+    /* 期限を大きく強調 */
+    .due-hero {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--text);
+    }
+    .due-hero.urgent { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .due-hero.overdue { background: #7f1d1d; color: #fff; }
+
     .badge {
       font-size: 11px;
       font-weight: 700;
       padding: 2px 8px;
       border-radius: 999px;
+      white-space: nowrap;
     }
     .badge.urgent { background: var(--danger); color: #fff; }
     .badge.overdue { background: #7f1d1d; color: #fff; }
     .badge.prio-high { background: #ef4444; color: #fff; }
     .badge.prio-medium { background: #f59e0b; color: #fff; }
     .badge.prio-low { background: #3b82f6; color: #fff; }
+    .badge.prog-not_started { background: #e2e8f0; color: #334155; }
+    .badge.prog-in_progress { background: #dbeafe; color: #1d4ed8; }
+    .badge.prog-waiting { background: #fef3c7; color: #92400e; }
+    .badge.quad { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
 
     .meta {
-      margin-top: 6px;
+      margin-top: 8px;
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -196,7 +218,64 @@
       color: var(--muted);
     }
     .memo { margin-top: 6px; font-size: 13px; color: #334155; white-space: pre-wrap; }
+
+    /* サブタスク */
+    .subtasks {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .subtask-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .subtask-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      flex: 1;
+    }
+    .subtask-item.done span { text-decoration: line-through; color: var(--muted); }
+
     .actions { display: flex; flex-direction: column; gap: 6px; }
+
+    /* 2x2 マトリックス */
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .quad-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 220px;
+    }
+    .quad-box.q-do_first { border-top: 5px solid #dc2626; }
+    .quad-box.q-schedule { border-top: 5px solid #2563eb; }
+    .quad-box.q-delegate { border-top: 5px solid #d97706; }
+    .quad-box.q-eliminate { border-top: 5px solid #64748b; }
+    .quad-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .quad-title { font-size: 14px; font-weight: 800; }
+    .quad-sub { font-size: 11px; color: var(--muted); }
 
     .panel {
       background: var(--surface);
@@ -220,25 +299,10 @@
     }
 
     /* カレンダー表示 */
-    .cal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
     .cal-title { font-size: 16px; font-weight: 700; }
-    .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-    }
-    .cal-dow {
-      text-align: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-      padding: 4px 0;
-    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-dow { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 0; }
     .cal-cell {
       border: 1px solid var(--border);
       background: var(--surface);
@@ -253,22 +317,10 @@
     }
     .cal-cell.other-month { opacity: 0.4; background: var(--surface-2); }
     .cal-cell.today { border-color: var(--accent); background: var(--accent-soft); }
-    .cal-cell.selected {
-      outline: 2px solid var(--accent);
-      background: var(--accent-soft);
-    }
+    .cal-cell.selected { outline: 2px solid var(--accent); background: var(--accent-soft); }
     .cal-day-num { font-size: 12px; font-weight: 700; }
-    .cal-dots {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 3px;
-    }
-    .cal-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-    }
+    .cal-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+    .cal-dot { width: 7px; height: 7px; border-radius: 999px; }
     .cal-dot.high { background: var(--prio-high); }
     .cal-dot.medium { background: var(--prio-med); }
     .cal-dot.low { background: var(--prio-low); }
@@ -301,11 +353,11 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 0;
-      width: min(520px, calc(100vw - 24px));
+      width: min(560px, calc(100vw - 24px));
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
     }
     dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
-    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; max-height: 78vh; overflow: auto; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
     .modal-foot {
@@ -335,32 +387,16 @@
     }
     .hidden { display: none !important; }
 
-    /* スマホ版：追加ボタン・完了・編集・ゴミ箱ボタンを大きくする */
+    @media (max-width: 760px) {
+      .matrix-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 640px) {
-      #openAddBtn {
-        min-height: 48px;
-        padding: 12px 22px;
-        font-size: 17px;
-      }
-      .card {
-        flex-direction: column;
-        gap: 10px;
-      }
-      .actions {
-        flex-direction: row;
-        width: 100%;
-        gap: 8px;
-      }
-      .actions .btn.sm {
-        flex: 1;
-        min-height: 44px;
-        padding: 10px 8px;
-        font-size: 14px;
-        border-radius: 10px;
-      }
-      .cal-cell {
-        min-height: 48px;
-      }
+      #openAddBtn { min-height: 48px; padding: 12px 22px; font-size: 17px; }
+      .due-hero { font-size: 20px; }
+      .card { flex-direction: column; gap: 10px; }
+      .actions { flex-direction: row; width: 100%; gap: 8px; flex-wrap: wrap; }
+      .actions .btn.sm { flex: 1; min-height: 44px; padding: 10px 8px; font-size: 14px; border-radius: 10px; }
+      .cal-cell { min-height: 48px; }
     }
   </style>
 </head>
@@ -382,6 +418,16 @@
     <!-- アクティブタブ -->
     <section id="tab-active">
       <div class="toolbar">
+        <div class="view-switch" role="group" aria-label="表示切替">
+          <button id="viewListBtn" type="button" class="active">リスト</button>
+          <button id="viewMatrixBtn" type="button">2×2 マトリックス</button>
+        </div>
+        <select id="progressFilter" aria-label="着手状況絞り込み">
+          <option value="">全着手状況</option>
+          <option value="not_started">未着手</option>
+          <option value="in_progress">進行中</option>
+          <option value="waiting">保留</option>
+        </select>
         <select id="sortSelect" aria-label="並び替え">
           <option value="priority_due">優先度 → 期限順</option>
           <option value="due_asc">期限が早い順</option>
@@ -400,13 +446,58 @@
         </select>
         <button id="urgentOnlyBtn" class="chip" type="button">24時間以内のみ</button>
       </div>
+
       <div class="legend" aria-label="優先度の色分け">
         <span class="legend-item"><span class="legend-dot high"></span>高</span>
         <span class="legend-item"><span class="legend-dot medium"></span>中</span>
         <span class="legend-item"><span class="legend-dot low"></span>低</span>
         <span class="legend-item"><span class="legend-pill">24時間以内</span>期限間近</span>
       </div>
+
       <div id="activeList" class="list"></div>
+
+      <div id="matrixView" class="matrix-grid hidden">
+        <div class="quad-box q-do_first">
+          <div class="quad-head">
+            <div>
+              <div class="quad-title">重要＆緊急</div>
+              <div class="quad-sub">最優先で着手</div>
+            </div>
+            <span id="qCount-do_first" class="badge prio-high">0</span>
+          </div>
+          <div id="qList-do_first" class="list"></div>
+        </div>
+        <div class="quad-box q-schedule">
+          <div class="quad-head">
+            <div>
+              <div class="quad-title">重要＆緊急ではない</div>
+              <div class="quad-sub">予定化して計画的に進める</div>
+            </div>
+            <span id="qCount-schedule" class="badge prio-low">0</span>
+          </div>
+          <div id="qList-schedule" class="list"></div>
+        </div>
+        <div class="quad-box q-delegate">
+          <div class="quad-head">
+            <div>
+              <div class="quad-title">緊急＆重要ではない</div>
+              <div class="quad-sub">短時間で片付ける・委任</div>
+            </div>
+            <span id="qCount-delegate" class="badge prio-medium">0</span>
+          </div>
+          <div id="qList-delegate" class="list"></div>
+        </div>
+        <div class="quad-box q-eliminate">
+          <div class="quad-head">
+            <div>
+              <div class="quad-title">余裕＆重要度低</div>
+              <div class="quad-sub">後回し・整理対象</div>
+            </div>
+            <span id="qCount-eliminate" class="badge prog-not_started">0</span>
+          </div>
+          <div id="qList-eliminate" class="list"></div>
+        </div>
+      </div>
     </section>
 
     <!-- カレンダータブ -->
@@ -470,6 +561,14 @@
     <!-- 設定・同期・バックアップタブ -->
     <section id="tab-settings" class="hidden">
       <div class="panel">
+        <h2>表示設定</h2>
+        <label style="font-size:13px; display:flex; align-items:center; gap:8px;">
+          <input id="defaultMatrixCheck" type="checkbox" />
+          アクティブ画面をデフォルトで 2×2 マトリックス表示にする
+        </label>
+      </div>
+
+      <div class="panel">
         <h2>GAS 同期設定</h2>
         <div class="field">
           <label for="gasEndpointInput">Webアプリ URL (endpoint)</label>
@@ -527,9 +626,30 @@
           <label for="titleInput">タイトル *</label>
           <input id="titleInput" type="text" required placeholder="例：試薬発注・学会要旨提出" />
         </div>
+
+        <div class="row">
+          <div class="field" style="flex:1.3;">
+            <label for="quadrantInput">2×2 マトリックス分類</label>
+            <select id="quadrantInput">
+              <option value="do_first">重要＆緊急</option>
+              <option value="schedule" selected>重要＆緊急ではない</option>
+              <option value="delegate">緊急＆重要ではない</option>
+              <option value="eliminate">余裕＆重要度低</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1;">
+            <label for="progressInput">着手ステータス</label>
+            <select id="progressInput">
+              <option value="not_started">未着手</option>
+              <option value="in_progress">進行中</option>
+              <option value="waiting">保留</option>
+            </select>
+          </div>
+        </div>
+
         <div class="row">
           <div class="field" style="flex:1;">
-            <label for="priorityInput">優先度</label>
+            <label for="priorityInput">優先度（色ラベル）</label>
             <select id="priorityInput">
               <option value="high">高（赤）</option>
               <option value="medium" selected>中（黄）</option>
@@ -547,6 +667,7 @@
             </select>
           </div>
         </div>
+
         <div class="row">
           <div class="field" style="flex:1;">
             <label for="hasTimeInput">期限モード</label>
@@ -560,6 +681,7 @@
             <input id="dueInput" type="datetime-local" />
           </div>
         </div>
+
         <div class="field">
           <label for="locationInput">場所</label>
           <input id="locationInput" type="text" list="locationSuggestions" placeholder="例：研究室、自宅、本郷キャンパス" />
@@ -570,6 +692,16 @@
             <option value="移動中"></option>
           </datalist>
         </div>
+
+        <div class="field">
+          <label>サブタスク</label>
+          <div class="row">
+            <input id="subtaskDraftInput" type="text" style="flex:1;" placeholder="サブタスクを追加（例：試薬リスト確認）" />
+            <button type="button" class="btn sm" id="addSubtaskDraftBtn">追加</button>
+          </div>
+          <div id="subtaskDraftList" class="subtasks"></div>
+        </div>
+
         <div class="field">
           <label for="memoInput">メモ</label>
           <textarea id="memoInput" placeholder="補足や前提条件"></textarea>
@@ -599,6 +731,13 @@
     const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
     const PRIO_RANK = { high: 0, medium: 1, low: 2 };
     const PRIO_LABEL = { high: '高', medium: '中', low: '低' };
+    const PROG_LABEL = { not_started: '未着手', in_progress: '進行中', waiting: '保留' };
+    const QUAD_LABEL = {
+      do_first: '重要＆緊急',
+      schedule: '重要＆緊急ではない',
+      delegate: '緊急＆重要ではない',
+      eliminate: '余裕＆重要度低',
+    };
 
     const GAS_CONFIG = loadGasConfig();
 
@@ -625,13 +764,38 @@
       return `${y}-${m}-${d}`;
     }
 
+    function inferQuadrant(task) {
+      if (task.quadrant && QUAD_LABEL[task.quadrant]) return task.quadrant;
+      const isUrgent = getDueStatus(task) === 'urgent' || getDueStatus(task) === 'overdue';
+      const isImportant = task.priority === 'high';
+      if (isImportant && isUrgent) return 'do_first';
+      if (isImportant && !isUrgent) return 'schedule';
+      if (!isImportant && isUrgent) return 'delegate';
+      return 'eliminate';
+    }
+
+    function normalizeTask(t) {
+      const subtasks = Array.isArray(t.subtasks)
+        ? t.subtasks.map((s, idx) => ({
+            id: s.id || `sub_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            title: String(s.title || ''),
+            done: Boolean(s.done),
+          })).filter((s) => s.title.trim())
+        : [];
+      const progressStatus = PROG_LABEL[t.progressStatus] ? t.progressStatus : 'not_started';
+      const quadrant = inferQuadrant(t);
+      return { ...t, subtasks, progressStatus, quadrant };
+    }
+
     const nowDate = new Date();
+    const savedSettings = loadJson(STORAGE_KEYS.settings, {});
     let state = {
-      tasks: loadJson(STORAGE_KEYS.tasks, []),
+      tasks: loadJson(STORAGE_KEYS.tasks, []).map(normalizeTask),
       deletedIds: Array.from(new Set(loadJson(STORAGE_KEYS.deletedIds, []))),
-      settings: { globalMute: false, ...loadJson(STORAGE_KEYS.settings, {}) },
+      settings: { globalMute: false, defaultMatrix: false, ...savedSettings },
       syncState: { pendingPush: false, lastSyncAt: null, lastError: null, ...loadJson(STORAGE_KEYS.syncState, {}) },
       tab: 'active',
+      viewMode: savedSettings.defaultMatrix ? 'matrix' : 'list',
       urgentOnly: false,
       calYear: nowDate.getFullYear(),
       calMonth: nowDate.getMonth(),
@@ -639,6 +803,8 @@
       logs: [],
       notifLogs: [],
     };
+
+    let draftSubtasks = [];
 
     function loadJson(key, fallback) {
       try {
@@ -697,9 +863,7 @@
 
     function computeNotificationQueue() {
       const all = [];
-      for (const t of state.tasks) {
-        all.push(...scheduleNotifications(t));
-      }
+      for (const t of state.tasks) all.push(...scheduleNotifications(t));
       all.sort((a, b) => Date.parse(a.fireAt) - Date.parse(b.fireAt));
       return all;
     }
@@ -730,9 +894,7 @@
 
     function recordDeletedId(id) {
       if (!id) return;
-      if (!state.deletedIds.includes(id)) {
-        state.deletedIds.push(id);
-      }
+      if (!state.deletedIds.includes(id)) state.deletedIds.push(id);
       state.tasks = state.tasks.filter((t) => t.id !== id);
     }
 
@@ -743,19 +905,17 @@
     function mergeTasksByUpdatedAt(localTasks, remoteTasks, deletedIds) {
       const delSet = new Set(deletedIds || []);
       const map = new Map();
-
       for (const t of localTasks || []) {
         if (!t || !t.id || delSet.has(t.id)) continue;
-        map.set(t.id, t);
+        map.set(t.id, normalizeTask(t));
       }
       for (const r of remoteTasks || []) {
         if (!r || !r.id || delSet.has(r.id)) continue;
-        const local = map.get(r.id);
-        const rTs = Date.parse(r.updatedAt || 0) || 0;
+        const normR = normalizeTask(r);
+        const local = map.get(normR.id);
+        const rTs = Date.parse(normR.updatedAt || 0) || 0;
         const lTs = local ? (Date.parse(local.updatedAt || 0) || 0) : -1;
-        if (!local || rTs >= lTs) {
-          map.set(r.id, r);
-        }
+        if (!local || rTs >= lTs) map.set(normR.id, normR);
       }
       return Array.from(map.values());
     }
@@ -775,11 +935,7 @@
       const res = await fetch(GAS_CONFIG.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          token: GAS_CONFIG.token,
-          tasks,
-          deletedIds,
-        }),
+        body: JSON.stringify({ token: GAS_CONFIG.token, tasks, deletedIds }),
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Push failed');
@@ -852,17 +1008,20 @@
       const nowIso = new Date().toISOString();
       if (payload.id) {
         state.tasks = state.tasks.map((t) =>
-          t.id === payload.id ? { ...t, ...payload, updatedAt: nowIso } : t
+          t.id === payload.id ? normalizeTask({ ...t, ...payload, updatedAt: nowIso }) : t
         );
         const updated = state.tasks.find((t) => t.id === payload.id);
         if (updated) scheduleNotifications(updated);
       } else {
-        const task = {
+        const task = normalizeTask({
           id: `tsk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           title: payload.title,
           dueAt: payload.dueAt || null,
           hasTime: Boolean(payload.hasTime),
           priority: payload.priority || 'medium',
+          quadrant: payload.quadrant || 'schedule',
+          progressStatus: payload.progressStatus || 'not_started',
+          subtasks: payload.subtasks || [],
           category: payload.category || 'その他',
           location: payload.location || '',
           memo: payload.memo || '',
@@ -872,7 +1031,7 @@
           deletedAt: null,
           updatedAt: nowIso,
           notificationMuted: Boolean(payload.notificationMuted),
-        };
+        });
         state.tasks.unshift(task);
         scheduleNotifications(task);
       }
@@ -882,6 +1041,35 @@
       render();
       syncWithGas('push');
     }
+
+    window.cycleProgress = function (id) {
+      const order = ['not_started', 'in_progress', 'waiting'];
+      const nowIso = new Date().toISOString();
+      state.tasks = state.tasks.map((t) => {
+        if (t.id !== id) return t;
+        const next = order[(order.indexOf(t.progressStatus || 'not_started') + 1) % order.length];
+        return { ...t, progressStatus: next, updatedAt: nowIso };
+      });
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      syncWithGas('push');
+    };
+
+    window.toggleSubtask = function (taskId, subId) {
+      const nowIso = new Date().toISOString();
+      state.tasks = state.tasks.map((t) => {
+        if (t.id !== taskId) return t;
+        const subtasks = (t.subtasks || []).map((s) => (s.id === subId ? { ...s, done: !s.done } : s));
+        const anyDone = subtasks.some((s) => s.done);
+        const progressStatus = anyDone && t.progressStatus === 'not_started' ? 'in_progress' : t.progressStatus;
+        return { ...t, subtasks, progressStatus, updatedAt: nowIso };
+      });
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      syncWithGas('push');
+    };
 
     function completeTask(id) {
       const prev = state.tasks.find((t) => t.id === id);
@@ -976,23 +1164,16 @@
       const noDue = [];
 
       for (const t of active) {
-        if (!t.dueAt) {
-          noDue.push(t);
-          continue;
-        }
+        if (!t.dueAt) { noDue.push(t); continue; }
         const d = new Date(t.dueAt);
-        if (Number.isNaN(d.getTime())) {
-          noDue.push(t);
-          continue;
-        }
+        if (Number.isNaN(d.getTime())) { noDue.push(t); continue; }
         const key = toLocalDateKey(d);
         if (!byDate.has(key)) byDate.set(key, []);
         byDate.get(key).push(t);
       }
 
       const firstDay = new Date(year, month, 1);
-      const startOffset = firstDay.getDay();
-      const startDate = new Date(year, month, 1 - startOffset);
+      const startDate = new Date(year, month, 1 - firstDay.getDay());
       const todayKey = toLocalDateKey(new Date());
 
       let html = '';
@@ -1005,12 +1186,7 @@
         const dayTasks = (byDate.get(key) || []).sort((a, b) => (PRIO_RANK[a.priority] ?? 1) - (PRIO_RANK[b.priority] ?? 1));
         const dots = dayTasks.slice(0, 6).map((t) => `<span class="cal-dot ${t.priority}"></span>`).join('');
         const cls = ['cal-cell', isOther ? 'other-month' : '', isToday ? 'today' : '', isSelected ? 'selected' : ''].filter(Boolean).join(' ');
-        html += `
-          <button type="button" class="${cls}" onclick="selectCalendarDate('${key}')">
-            <span class="cal-day-num">${cellDate.getDate()}</span>
-            <div class="cal-dots">${dots}</div>
-          </button>
-        `;
+        html += `<button type="button" class="${cls}" onclick="selectCalendarDate('${key}')"><span class="cal-day-num">${cellDate.getDate()}</span><div class="cal-dots">${dots}</div></button>`;
       }
       document.getElementById('calGrid').innerHTML = html;
 
@@ -1030,6 +1206,20 @@
       renderCalendar();
     };
 
+    function renderMatrix(tasks) {
+      const buckets = { do_first: [], schedule: [], delegate: [], eliminate: [] };
+      for (const t of tasks) {
+        const q = inferQuadrant(t);
+        buckets[q].push(t);
+      }
+      for (const key of Object.keys(buckets)) {
+        document.getElementById(`qCount-${key}`).textContent = String(buckets[key].length);
+        document.getElementById(`qList-${key}`).innerHTML = buckets[key].length
+          ? buckets[key].map(renderCard).join('')
+          : '<div style="color:var(--muted);font-size:12px;">タスクなし</div>';
+      }
+    }
+
     function render() {
       const locSelect = document.getElementById('locationFilter');
       const curLoc = locSelect.value;
@@ -1037,11 +1227,13 @@
       locSelect.innerHTML = '<option value="">全場所</option>' + locs.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
       if (locs.includes(curLoc)) locSelect.value = curLoc;
 
+      const progFilter = document.getElementById('progressFilter').value;
       const catFilter = document.getElementById('categoryFilter').value;
       const locFilter = document.getElementById('locationFilter').value;
       const sortMode = document.getElementById('sortSelect').value;
 
       let active = state.tasks.filter((t) => t.status === 'active');
+      if (progFilter) active = active.filter((t) => (t.progressStatus || 'not_started') === progFilter);
       if (catFilter) active = active.filter((t) => t.category === catFilter);
       if (locFilter) active = active.filter((t) => t.location === locFilter);
       if (state.urgentOnly) active = active.filter((t) => getDueStatus(t) === 'urgent' || getDueStatus(t) === 'overdue');
@@ -1054,9 +1246,16 @@
         return (Date.parse(a.dueAt || '9999') || 9e15) - (Date.parse(b.dueAt || '9999') || 9e15);
       });
 
+      const isMatrix = state.viewMode === 'matrix';
+      document.getElementById('viewListBtn').classList.toggle('active', !isMatrix);
+      document.getElementById('viewMatrixBtn').classList.toggle('active', isMatrix);
+      document.getElementById('activeList').classList.toggle('hidden', isMatrix);
+      document.getElementById('matrixView').classList.toggle('hidden', !isMatrix);
+
       document.getElementById('activeList').innerHTML = active.length
         ? active.map(renderCard).join('')
         : '<div class="panel" style="color:var(--muted);">該当するアクティブタスクはありません。</div>';
+      renderMatrix(active);
 
       renderCalendar();
 
@@ -1070,6 +1269,7 @@
         ? trash.map(renderCard).join('')
         : '<div class="panel" style="color:var(--muted);">ゴミ箱は空です。</div>';
 
+      document.getElementById('defaultMatrixCheck').checked = Boolean(state.settings.defaultMatrix);
       document.getElementById('gasEndpointInput').value = GAS_CONFIG.endpoint;
       document.getElementById('gasTokenInput').value = GAS_CONFIG.token;
       document.getElementById('globalMuteCheck').checked = Boolean(state.settings.globalMute);
@@ -1085,16 +1285,40 @@
 
     function renderCard(t) {
       const dueSt = getDueStatus(t);
+      const prog = t.progressStatus || 'not_started';
+      const quad = inferQuadrant(t);
+      const subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
+      const doneCount = subtasks.filter((s) => s.done).length;
+
       const badges = [
+        `<span class="badge prog-${prog}">${PROG_LABEL[prog] || '未着手'}</span>`,
         `<span class="badge prio-${t.priority}">優先度: ${PRIO_LABEL[t.priority] || '中'}</span>`,
+        `<span class="badge quad">${QUAD_LABEL[quad]}</span>`,
         dueSt === 'urgent' ? '<span class="badge urgent">24時間以内</span>' : '',
         dueSt === 'overdue' ? '<span class="badge overdue">期限切れ</span>' : '',
       ].filter(Boolean).join('');
+
+      const dueHeroCls = ['due-hero', dueSt === 'urgent' ? 'urgent' : '', dueSt === 'overdue' ? 'overdue' : ''].filter(Boolean).join(' ');
+
+      const subtasksHtml = subtasks.length
+        ? `<div class="subtasks">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);">サブタスク（${doneCount}/${subtasks.length} 完了）</div>
+            ${subtasks.map((s) => `
+              <div class="subtask-item ${s.done ? 'done' : ''}">
+                <label>
+                  <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask('${t.id}', '${s.id}')" />
+                  <span>${esc(s.title)}</span>
+                </label>
+              </div>
+            `).join('')}
+          </div>`
+        : '';
 
       let actions = '';
       if (t.status === 'active') {
         actions = `
           <button class="btn sm" onclick="completeTask('${t.id}')">完了</button>
+          <button class="btn sm" onclick="cycleProgress('${t.id}')">着手切替</button>
           <button class="btn sm" onclick="openEditDialog('${t.id}')">編集</button>
           <button class="btn sm" onclick="moveToTrash('${t.id}')">ゴミ箱</button>
         `;
@@ -1120,13 +1344,14 @@
               <span class="card-title">${esc(t.title)}</span>
               ${badges}
             </div>
+            <div class="${dueHeroCls}">期限: ${esc(formatDue(t))}</div>
             <div class="meta">
-              <span>期限: ${esc(formatDue(t))}</span>
               <span>カテゴリー: ${esc(t.category || '-')}</span>
               ${t.location ? `<span>場所: ${esc(t.location)}</span>` : ''}
               ${t.notificationMuted ? '<span>🔕 個別ミュート</span>' : ''}
             </div>
             ${t.memo ? `<div class="memo">${esc(t.memo)}</div>` : ''}
+            ${subtasksHtml}
           </div>
           <div class="actions">${actions}</div>
         </article>
@@ -1137,17 +1362,49 @@
       return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    function renderDraftSubtasks() {
+      const el = document.getElementById('subtaskDraftList');
+      if (!draftSubtasks.length) {
+        el.innerHTML = '<div style="font-size:12px;color:var(--muted);">サブタスクはありません。</div>';
+        return;
+      }
+      el.innerHTML = draftSubtasks.map((s, i) => `
+        <div class="subtask-item ${s.done ? 'done' : ''}">
+          <label>
+            <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleDraftSubtask(${i})" />
+            <span>${esc(s.title)}</span>
+          </label>
+          <button type="button" class="btn sm" onclick="removeDraftSubtask(${i})">削除</button>
+        </div>
+      `).join('');
+    }
+
+    window.toggleDraftSubtask = function (i) {
+      if (!draftSubtasks[i]) return;
+      draftSubtasks[i].done = !draftSubtasks[i].done;
+      renderDraftSubtasks();
+    };
+    window.removeDraftSubtask = function (i) {
+      draftSubtasks.splice(i, 1);
+      renderDraftSubtasks();
+    };
+
     const dialog = document.getElementById('taskDialog');
     function openAddDialog() {
       document.getElementById('dialogTitle').textContent = 'タスク追加';
       document.getElementById('taskIdInput').value = '';
       document.getElementById('titleInput').value = '';
+      document.getElementById('quadrantInput').value = 'schedule';
+      document.getElementById('progressInput').value = 'not_started';
       document.getElementById('priorityInput').value = 'medium';
       document.getElementById('categoryInput').value = '研究';
       document.getElementById('hasTimeInput').value = 'true';
       document.getElementById('dueInput').type = 'datetime-local';
       document.getElementById('dueInput').value = '';
       document.getElementById('locationInput').value = '';
+      document.getElementById('subtaskDraftInput').value = '';
+      draftSubtasks = [];
+      renderDraftSubtasks();
       document.getElementById('memoInput').value = '';
       document.getElementById('taskMuteInput').checked = false;
       dialog.showModal();
@@ -1159,6 +1416,8 @@
       document.getElementById('dialogTitle').textContent = 'タスク編集';
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('titleInput').value = t.title;
+      document.getElementById('quadrantInput').value = inferQuadrant(t);
+      document.getElementById('progressInput').value = t.progressStatus || 'not_started';
       document.getElementById('priorityInput').value = t.priority || 'medium';
       document.getElementById('categoryInput').value = t.category || 'その他';
       const hasTime = Boolean(t.hasTime);
@@ -1174,6 +1433,9 @@
         dueInput.value = '';
       }
       document.getElementById('locationInput').value = t.location || '';
+      document.getElementById('subtaskDraftInput').value = '';
+      draftSubtasks = (t.subtasks || []).map((s) => ({ ...s }));
+      renderDraftSubtasks();
       document.getElementById('memoInput').value = t.memo || '';
       document.getElementById('taskMuteInput').checked = Boolean(t.notificationMuted);
       dialog.showModal();
@@ -1205,12 +1467,7 @@
     }
 
     document.getElementById('exportJsonBtn').onclick = () => {
-      const payload = {
-        schemaVersion: 1,
-        exportedAt: new Date().toISOString(),
-        tasks: state.tasks,
-        deletedIds: state.deletedIds,
-      };
+      const payload = { schemaVersion: 2, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds };
       downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify(payload, null, 2), 'application/json');
     };
 
@@ -1232,11 +1489,20 @@
 
     document.getElementById('exportCsvBtn').onclick = () => {
       const rows = state.tasks.filter((t) => t.status !== 'trash');
-      const headers = ['id', 'title', 'dueAt', 'hasTime', 'priority', 'category', 'location', 'status', 'updatedAt'];
+      const headers = ['id', 'title', 'dueAt', 'hasTime', 'priority', 'quadrant', 'progressStatus', 'category', 'location', 'status', 'updatedAt'];
       const csv = [headers.join(',')]
         .concat(rows.map((t) => headers.map((h) => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(',')))
         .join('\n');
       downloadFile(`taskflow-tasks-${Date.now()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
+    };
+
+    document.getElementById('addSubtaskDraftBtn').onclick = () => {
+      const inp = document.getElementById('subtaskDraftInput');
+      const title = inp.value.trim();
+      if (!title) return;
+      draftSubtasks.push({ id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, done: false });
+      inp.value = '';
+      renderDraftSubtasks();
     };
 
     document.getElementById('openAddBtn').onclick = openAddDialog;
@@ -1252,15 +1518,27 @@
       createOrUpdateTask({
         id: document.getElementById('taskIdInput').value || undefined,
         title: document.getElementById('titleInput').value.trim(),
+        quadrant: document.getElementById('quadrantInput').value,
+        progressStatus: document.getElementById('progressInput').value,
         priority: document.getElementById('priorityInput').value,
         category: document.getElementById('categoryInput').value,
         hasTime,
         dueAt,
         location: document.getElementById('locationInput').value.trim(),
+        subtasks: draftSubtasks.map((s) => ({ ...s })),
         memo: document.getElementById('memoInput').value,
         notificationMuted: document.getElementById('taskMuteInput').checked,
       });
       dialog.close();
+    };
+
+    document.getElementById('viewListBtn').onclick = () => { state.viewMode = 'list'; render(); };
+    document.getElementById('viewMatrixBtn').onclick = () => { state.viewMode = 'matrix'; render(); };
+    document.getElementById('defaultMatrixCheck').onchange = (e) => {
+      state.settings.defaultMatrix = e.target.checked;
+      state.viewMode = e.target.checked ? 'matrix' : 'list';
+      persistLocal();
+      render();
     };
 
     document.querySelectorAll('nav.bottom button').forEach((btn) => {
@@ -1274,7 +1552,7 @@
       };
     });
 
-    ['sortSelect', 'categoryFilter', 'locationFilter'].forEach((id) => {
+    ['progressFilter', 'sortSelect', 'categoryFilter', 'locationFilter'].forEach((id) => {
       document.getElementById(id).onchange = render;
     });
     document.getElementById('urgentOnlyBtn').onclick = (e) => {
@@ -1330,9 +1608,7 @@
     persistLocal();
     updateSyncPill(isGasConfigured() ? 'warn' : '', isGasConfigured() ? '未同期' : 'ローカルのみ');
     render();
-    if (isGasConfigured()) {
-      syncWithGas('both');
-    }
+    if (isGasConfigured()) syncWithGas('both');
   </script>
 </body>
 </html>
