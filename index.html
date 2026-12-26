@@ -448,6 +448,7 @@
       padding: 12px 18px;
       border-top: 1px solid var(--border);
       background: var(--surface-2);
+      flex-wrap: wrap;
     }
 
     .toast {
@@ -541,50 +542,50 @@
 
       <div id="matrixView">
         <div class="axis-note">
-          <span>X：左＝緊急／右＝余裕</span>
-          <span>Y：上＝重要／下＝低</span>
-          <span>※箱内タップで編集</span>
+          <span>X：左＝非重要 ／ 右＝重要</span>
+          <span>Y：上＝緊急 ／ 下＝余裕</span>
+          <span>※タップで詳細表示</span>
         </div>
         <div class="matrix-grid">
-          <div class="quad-box q-do_first">
-            <div class="quad-head">
-              <div>
-                <div class="quad-title">重要＆緊急</div>
-                <div class="quad-sub">上左</div>
-              </div>
-              <span id="qCount-do_first" class="badge quad-do_first">0</span>
-            </div>
-            <div id="qList-do_first" class="quad-scroll"></div>
-          </div>
           <div class="quad-box q-delegate">
             <div class="quad-head">
               <div>
                 <div class="quad-title">緊急＆重要ではない</div>
-                <div class="quad-sub">上右</div>
+                <div class="quad-sub">上左</div>
               </div>
               <span id="qCount-delegate" class="badge quad-delegate">0</span>
             </div>
             <div id="qList-delegate" class="quad-scroll"></div>
           </div>
-          <div class="quad-box q-schedule">
+          <div class="quad-box q-do_first">
             <div class="quad-head">
               <div>
-                <div class="quad-title">重要＆緊急ではない</div>
-                <div class="quad-sub">下左</div>
+                <div class="quad-title">重要＆緊急</div>
+                <div class="quad-sub">上右</div>
               </div>
-              <span id="qCount-schedule" class="badge quad-schedule">0</span>
+              <span id="qCount-do_first" class="badge quad-do_first">0</span>
             </div>
-            <div id="qList-schedule" class="quad-scroll"></div>
+            <div id="qList-do_first" class="quad-scroll"></div>
           </div>
           <div class="quad-box q-eliminate">
             <div class="quad-head">
               <div>
                 <div class="quad-title">余裕＆重要度低</div>
-                <div class="quad-sub">下右</div>
+                <div class="quad-sub">下左</div>
               </div>
               <span id="qCount-eliminate" class="badge quad-eliminate">0</span>
             </div>
             <div id="qList-eliminate" class="quad-scroll"></div>
+          </div>
+          <div class="quad-box q-schedule">
+            <div class="quad-head">
+              <div>
+                <div class="quad-title">重要＆緊急ではない</div>
+                <div class="quad-sub">下右</div>
+              </div>
+              <span id="qCount-schedule" class="badge quad-schedule">0</span>
+            </div>
+            <div id="qList-schedule" class="quad-scroll"></div>
           </div>
         </div>
       </div>
@@ -704,6 +705,13 @@
     <button data-tab="settings" type="button">設定</button>
   </nav>
 
+  <!-- 閲覧（詳細表示）モーダル -->
+  <dialog id="viewDialog">
+    <div class="modal-body" id="viewDialogBody"></div>
+    <div class="modal-foot" id="viewDialogFoot"></div>
+  </dialog>
+
+  <!-- 追加・編集モーダル -->
   <dialog id="taskDialog">
     <form id="taskForm" method="dialog">
       <div class="modal-body">
@@ -807,7 +815,7 @@
 
     const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
     const PROG_LABEL = { not_started: '未着手', in_progress: '進行中', waiting: '保留' };
-    const QUAD_ORDER = ['do_first', 'delegate', 'schedule', 'eliminate'];
+    const QUAD_ORDER = ['delegate', 'do_first', 'eliminate', 'schedule'];
     const QUAD_LABEL = {
       do_first: '重要＆緊急',
       delegate: '緊急＆重要ではない',
@@ -1235,6 +1243,7 @@
       });
     }
 
+    // 2×2の箱内タップ → まず詳細表示（閲覧）モーダルを開く
     function renderMiniTask(t) {
       const prog = t.progressStatus || 'not_started';
       const quad = normalizeQuadrant(t);
@@ -1242,7 +1251,7 @@
       const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
       const subText = subs.length ? ` · ☑${subs.filter((s) => s.done).length}/${subs.length}` : '';
       return `
-        <button type="button" class="mini-task quad-${quad} prog-${prog}" onclick="openEditDialog('${t.id}')">
+        <button type="button" class="mini-task quad-${quad} prog-${prog}" onclick="openViewDialog('${t.id}')">
           <div class="mini-title">${esc(t.title)}</div>
           <div class="mini-meta">
             <span class="badge prog-${prog}">${PROG_LABEL[prog]}</span>
@@ -1259,7 +1268,7 @@
         container.innerHTML = '<div class="panel" style="color:var(--muted);">該当するアクティブタスクはありません。</div>';
         return;
       }
-      const buckets = { do_first: [], delegate: [], schedule: [], eliminate: [] };
+      const buckets = { delegate: [], do_first: [], eliminate: [], schedule: [] };
       for (const t of tasks) buckets[normalizeQuadrant(t)].push(t);
       container.innerHTML = QUAD_ORDER.map((q) => {
         const items = buckets[q];
@@ -1278,7 +1287,7 @@
     }
 
     function renderMatrix(tasks) {
-      const buckets = { do_first: [], delegate: [], schedule: [], eliminate: [] };
+      const buckets = { delegate: [], do_first: [], eliminate: [], schedule: [] };
       for (const t of tasks) buckets[normalizeQuadrant(t)].push(t);
       for (const key of QUAD_ORDER) {
         document.getElementById(`qCount-${key}`).textContent = String(buckets[key].length);
@@ -1377,6 +1386,42 @@
 
     function esc(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+    const viewDialog = document.getElementById('viewDialog');
+    window.openViewDialog = function (id) {
+      const t = state.tasks.find((x) => x.id === id);
+      if (!t) return;
+      const dueSt = getDueStatus(t);
+      const prog = t.progressStatus || 'not_started';
+      const quad = normalizeQuadrant(t);
+      const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
+      const dueHeroCls = ['due-hero', dueSt === 'urgent' ? 'urgent' : '', dueSt === 'overdue' ? 'overdue' : ''].filter(Boolean).join(' ');
+
+      document.getElementById('viewDialogBody').innerHTML = `
+        <div class="card-title-row">
+          <span class="badge quad-${quad}">${QUAD_LABEL[quad]}</span>
+          <span class="badge prog-${prog}">${PROG_LABEL[prog]}</span>
+          ${dueSt === 'urgent' ? '<span class="badge urgent">24時間以内</span>' : ''}
+          ${dueSt === 'overdue' ? '<span class="badge overdue">期限切れ</span>' : ''}
+        </div>
+        <h3 style="margin:4px 0 0; font-size:18px; word-break:break-word;">${esc(t.title)}</h3>
+        <div class="${dueHeroCls}">期限: ${esc(formatDue(t))}</div>
+        <div class="meta">
+          <span>カテゴリー: ${esc(t.category || '-')}</span>
+          ${t.location ? `<span>場所: ${esc(t.location)}</span>` : ''}
+          ${t.notificationMuted ? '<span>🔕 個別ミュート</span>' : ''}
+        </div>
+        ${t.memo ? `<div class="memo" style="background:var(--surface-2);padding:10px;border-radius:10px;">${esc(t.memo)}</div>` : '<div style="font-size:12px;color:var(--muted);">メモなし</div>'}
+        ${subs.length ? `<div class="subtasks"><div style="font-size:11px;font-weight:700;color:var(--muted);">サブタスク（${subs.filter((s) => s.done).length}/${subs.length} 完了）</div>${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><label><input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask('${t.id}', '${s.id}'); openViewDialog('${t.id}')" /><span>${esc(s.title)}</span></label></div>`).join('')}</div>` : ''}
+      `;
+      document.getElementById('viewDialogFoot').innerHTML = `
+        <button type="button" class="btn sm" onclick="viewDialog.close(); completeTask('${t.id}')">完了</button>
+        <button type="button" class="btn sm" onclick="viewDialog.close(); moveToTrash('${t.id}')">ゴミ箱</button>
+        <button type="button" class="btn sm" onclick="viewDialog.close()">閉じる</button>
+        <button type="button" class="btn primary sm" onclick="viewDialog.close(); openEditDialog('${t.id}')">編集</button>
+      `;
+      if (!viewDialog.open) viewDialog.showModal();
+    };
+
     function renderDraftSubtasks() {
       const el = document.getElementById('subtaskDraftList');
       if (!draftSubtasks.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);">サブタスクはありません。</div>'; return; }
@@ -1448,7 +1493,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 5, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 6, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
