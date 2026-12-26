@@ -282,7 +282,6 @@
     .subtask-item.done span { text-decoration: line-through; color: var(--muted); }
     .actions { display: flex; flex-direction: column; gap: 6px; }
 
-    /* 2x2 マトリックス（1画面に収まるコンパクト箱表示・スマホでも2列維持） */
     .axis-note {
       font-size: 11px;
       font-weight: 700;
@@ -345,7 +344,6 @@
     .mini-task.quad-schedule { border-left-color: var(--quad-schedule); }
     .mini-task.quad-eliminate { border-left-color: var(--quad-eliminate); }
 
-    /* 各箱内で未着手を濃くする */
     .mini-task.prog-not_started { background: #e2e8f0; border-color: #475569; font-weight: 700; }
     .mini-task.prog-not_started.quad-do_first { background: #fecaca; border-color: #dc2626; }
     .mini-task.prog-not_started.quad-delegate { background: #fde68a; border-color: #d97706; }
@@ -495,7 +493,6 @@
   </header>
 
   <main>
-    <!-- アクティブタブ -->
     <section id="tab-active">
       <div class="toolbar">
         <div class="view-switch" role="group" aria-label="表示切替">
@@ -593,7 +590,6 @@
       </div>
     </section>
 
-    <!-- カレンダータブ -->
     <section id="tab-calendar" class="hidden">
       <div class="panel">
         <div class="cal-header">
@@ -633,12 +629,10 @@
       </div>
     </section>
 
-    <!-- 完了履歴タブ -->
     <section id="tab-completed" class="hidden">
       <div id="completedList" class="list"></div>
     </section>
 
-    <!-- ゴミ箱タブ -->
     <section id="tab-trash" class="hidden">
       <div class="panel">
         <div class="row" style="justify-content: space-between;">
@@ -652,7 +646,6 @@
       <div id="trashList" class="list"></div>
     </section>
 
-    <!-- 設定・同期・バックアップタブ -->
     <section id="tab-settings" class="hidden">
       <div class="panel">
         <h2>表示設定</h2>
@@ -857,14 +850,8 @@
       return null;
     }
 
-    function inferQuadrant(task) {
-      if (task.quadrant && QUAD_LABEL[task.quadrant]) return task.quadrant;
-      const isUrgent = getDueStatus(task) === 'urgent' || getDueStatus(task) === 'overdue';
-      const isImportant = task.priority === 'high';
-      if (isImportant && isUrgent) return 'do_first';
-      if (isImportant && !isUrgent) return 'schedule';
-      if (!isImportant && isUrgent) return 'delegate';
-      return 'eliminate';
+    function normalizeQuadrant(task) {
+      return QUAD_LABEL[task.quadrant] ? task.quadrant : 'schedule';
     }
 
     function normalizeTask(t) {
@@ -876,7 +863,7 @@
           })).filter((s) => s.title.trim())
         : [];
       const progressStatus = PROG_LABEL[t.progressStatus] ? t.progressStatus : 'not_started';
-      const quadrant = inferQuadrant(t);
+      const quadrant = normalizeQuadrant(t);
       return { ...t, subtasks, progressStatus, quadrant };
     }
 
@@ -1228,7 +1215,7 @@
         const isToday = key === todayKey;
         const isSelected = key === state.calSelectedDate;
         const dayTasks = byDate.get(key) || [];
-        const dots = dayTasks.slice(0, 6).map((t) => `<span class="cal-dot quad-${inferQuadrant(t)}"></span>`).join('');
+        const dots = dayTasks.slice(0, 6).map((t) => `<span class="cal-dot quad-${normalizeQuadrant(t)}"></span>`).join('');
         const cls = ['cal-cell', isOther ? 'other-month' : '', isToday ? 'today' : '', isSelected ? 'selected' : ''].filter(Boolean).join(' ');
         html += `<button type="button" class="${cls}" onclick="selectCalendarDate('${key}')"><span class="cal-day-num">${cellDate.getDate()}</span><div class="cal-dots">${dots}</div></button>`;
       }
@@ -1250,7 +1237,7 @@
 
     function renderMiniTask(t) {
       const prog = t.progressStatus || 'not_started';
-      const quad = inferQuadrant(t);
+      const quad = normalizeQuadrant(t);
       const dueSt = getDueStatus(t);
       const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
       const subText = subs.length ? ` · ☑${subs.filter((s) => s.done).length}/${subs.length}` : '';
@@ -1273,7 +1260,7 @@
         return;
       }
       const buckets = { do_first: [], delegate: [], schedule: [], eliminate: [] };
-      for (const t of tasks) buckets[inferQuadrant(t)].push(t);
+      for (const t of tasks) buckets[normalizeQuadrant(t)].push(t);
       container.innerHTML = QUAD_ORDER.map((q) => {
         const items = buckets[q];
         return `
@@ -1292,7 +1279,7 @@
 
     function renderMatrix(tasks) {
       const buckets = { do_first: [], delegate: [], schedule: [], eliminate: [] };
-      for (const t of tasks) buckets[inferQuadrant(t)].push(t);
+      for (const t of tasks) buckets[normalizeQuadrant(t)].push(t);
       for (const key of QUAD_ORDER) {
         document.getElementById(`qCount-${key}`).textContent = String(buckets[key].length);
         document.getElementById(`qList-${key}`).innerHTML = buckets[key].length
@@ -1315,7 +1302,7 @@
       const sortMode = document.getElementById('sortSelect').value;
 
       let active = state.tasks.filter((t) => t.status === 'active');
-      if (quadFilter) active = active.filter((t) => inferQuadrant(t) === quadFilter);
+      if (quadFilter) active = active.filter((t) => normalizeQuadrant(t) === quadFilter);
       if (progFilter) active = active.filter((t) => (t.progressStatus || 'not_started') === progFilter);
       if (catFilter) active = active.filter((t) => t.category === catFilter);
       if (locFilter) active = active.filter((t) => t.location === locFilter);
@@ -1352,7 +1339,7 @@
     function renderCard(t) {
       const dueSt = getDueStatus(t);
       const prog = t.progressStatus || 'not_started';
-      const quad = inferQuadrant(t);
+      const quad = normalizeQuadrant(t);
       const subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
       const doneCount = subtasks.filter((s) => s.done).length;
       const badges = [
@@ -1424,7 +1411,7 @@
       document.getElementById('dialogTitle').textContent = 'タスク編集';
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('titleInput').value = t.title;
-      document.getElementById('quadrantInput').value = inferQuadrant(t);
+      document.getElementById('quadrantInput').value = normalizeQuadrant(t);
       document.getElementById('progressInput').value = t.progressStatus || 'not_started';
       document.getElementById('categoryInput').value = t.category || 'その他';
       const hasTime = Boolean(t.hasTime);
@@ -1461,7 +1448,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 4, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 5, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
