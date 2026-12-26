@@ -171,6 +171,60 @@
       margin: 8px 0 0;
     }
 
+    /* カレンダー表示 */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .cal-title { font-size: 16px; font-weight: 700; }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+    .cal-cell {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 10px;
+      min-height: 54px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .cal-cell.other-month { opacity: 0.4; background: var(--surface-2); }
+    .cal-cell.today { border-color: var(--accent); background: var(--accent-soft); }
+    .cal-cell.selected {
+      outline: 2px solid var(--accent);
+      background: var(--accent-soft);
+    }
+    .cal-day-num { font-size: 12px; font-weight: 700; }
+    .cal-dots {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 3px;
+    }
+    .cal-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+    }
+    .cal-dot.high { background: var(--prio-high); }
+    .cal-dot.medium { background: var(--prio-med); }
+    .cal-dot.low { background: var(--prio-low); }
+
     nav.bottom {
       position: fixed;
       bottom: 0;
@@ -180,17 +234,18 @@
       background: var(--surface);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       padding-bottom: env(safe-area-inset-bottom);
     }
     nav.bottom button {
       border: 0;
       background: transparent;
-      padding: 10px 4px;
-      font-size: 12px;
+      padding: 10px 2px;
+      font-size: 11px;
       font-weight: 600;
       color: var(--muted);
       cursor: pointer;
+      white-space: nowrap;
     }
     nav.bottom button.active { color: var(--accent); background: var(--accent-soft); }
 
@@ -250,6 +305,9 @@
         font-size: 14px;
         border-radius: 10px;
       }
+      .cal-cell {
+        min-height: 48px;
+      }
     }
   </style>
 </head>
@@ -268,6 +326,7 @@
   </header>
 
   <main>
+    <!-- アクティブタブ -->
     <section id="tab-active">
       <div class="toolbar">
         <select id="sortSelect" aria-label="並び替え">
@@ -291,10 +350,46 @@
       <div id="activeList" class="list"></div>
     </section>
 
+    <!-- カレンダータブ -->
+    <section id="tab-calendar" class="hidden">
+      <div class="panel">
+        <div class="cal-header">
+          <button id="calPrevBtn" class="btn sm" type="button">← 前月</button>
+          <div id="calMonthTitle" class="cal-title"></div>
+          <div class="row">
+            <button id="calTodayBtn" class="btn sm" type="button">今日</button>
+            <button id="calNextBtn" class="btn sm" type="button">翌月 →</button>
+          </div>
+        </div>
+        <div class="cal-grid" style="margin-bottom:4px;">
+          <div class="cal-dow" style="color:var(--danger);">日</div>
+          <div class="cal-dow">月</div>
+          <div class="cal-dow">火</div>
+          <div class="cal-dow">水</div>
+          <div class="cal-dow">木</div>
+          <div class="cal-dow">金</div>
+          <div class="cal-dow" style="color:var(--accent);">土</div>
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+      </div>
+
+      <div class="panel">
+        <h2 id="calSelectedTitle">選択日のタスク</h2>
+        <div id="calDayList" class="list"></div>
+      </div>
+
+      <div class="panel" id="calNoDuePanel">
+        <h2>期限なしタスク</h2>
+        <div id="calNoDueList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- 完了履歴タブ -->
     <section id="tab-completed" class="hidden">
       <div id="completedList" class="list"></div>
     </section>
 
+    <!-- ゴミ箱タブ -->
     <section id="tab-trash" class="hidden">
       <div class="panel">
         <div class="row" style="justify-content: space-between;">
@@ -308,6 +403,7 @@
       <div id="trashList" class="list"></div>
     </section>
 
+    <!-- 設定・同期・バックアップタブ -->
     <section id="tab-settings" class="hidden">
       <div class="panel">
         <h2>GAS 同期設定</h2>
@@ -352,9 +448,10 @@
 
   <nav class="bottom">
     <button data-tab="active" class="active" type="button">アクティブ</button>
+    <button data-tab="calendar" type="button">カレンダー</button>
     <button data-tab="completed" type="button">完了</button>
     <button data-tab="trash" type="button">ゴミ箱</button>
-    <button data-tab="settings" type="button">同期・設定</button>
+    <button data-tab="settings" type="button">設定</button>
   </nav>
 
   <dialog id="taskDialog">
@@ -457,6 +554,14 @@
       localStorage.setItem(STORAGE_KEYS.gasConfig, JSON.stringify(GAS_CONFIG));
     }
 
+    function toLocalDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const nowDate = new Date();
     let state = {
       tasks: loadJson(STORAGE_KEYS.tasks, []),
       deletedIds: Array.from(new Set(loadJson(STORAGE_KEYS.deletedIds, []))),
@@ -464,6 +569,9 @@
       syncState: { pendingPush: false, lastSyncAt: null, lastError: null, ...loadJson(STORAGE_KEYS.syncState, {}) },
       tab: 'active',
       urgentOnly: false,
+      calYear: nowDate.getFullYear(),
+      calMonth: nowDate.getMonth(),
+      calSelectedDate: toLocalDateKey(nowDate),
       logs: [],
       notifLogs: [],
     };
@@ -794,6 +902,70 @@
       syncWithGas('push');
     }
 
+    function renderCalendar() {
+      const year = state.calYear;
+      const month = state.calMonth;
+      document.getElementById('calMonthTitle').textContent = `${year}年 ${month + 1}月`;
+
+      const active = state.tasks.filter((t) => t.status === 'active');
+      const byDate = new Map();
+      const noDue = [];
+
+      for (const t of active) {
+        if (!t.dueAt) {
+          noDue.push(t);
+          continue;
+        }
+        const d = new Date(t.dueAt);
+        if (Number.isNaN(d.getTime())) {
+          noDue.push(t);
+          continue;
+        }
+        const key = toLocalDateKey(d);
+        if (!byDate.has(key)) byDate.set(key, []);
+        byDate.get(key).push(t);
+      }
+
+      const firstDay = new Date(year, month, 1);
+      const startOffset = firstDay.getDay();
+      const startDate = new Date(year, month, 1 - startOffset);
+      const todayKey = toLocalDateKey(new Date());
+
+      let html = '';
+      for (let i = 0; i < 42; i++) {
+        const cellDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+        const key = toLocalDateKey(cellDate);
+        const isOther = cellDate.getMonth() !== month;
+        const isToday = key === todayKey;
+        const isSelected = key === state.calSelectedDate;
+        const dayTasks = (byDate.get(key) || []).sort((a, b) => (PRIO_RANK[a.priority] ?? 1) - (PRIO_RANK[b.priority] ?? 1));
+        const dots = dayTasks.slice(0, 6).map((t) => `<span class="cal-dot ${t.priority}"></span>`).join('');
+        const cls = ['cal-cell', isOther ? 'other-month' : '', isToday ? 'today' : '', isSelected ? 'selected' : ''].filter(Boolean).join(' ');
+        html += `
+          <button type="button" class="${cls}" onclick="selectCalendarDate('${key}')">
+            <span class="cal-day-num">${cellDate.getDate()}</span>
+            <div class="cal-dots">${dots}</div>
+          </button>
+        `;
+      }
+      document.getElementById('calGrid').innerHTML = html;
+
+      const selectedTasks = (byDate.get(state.calSelectedDate) || []).sort((a, b) => (PRIO_RANK[a.priority] ?? 1) - (PRIO_RANK[b.priority] ?? 1));
+      document.getElementById('calSelectedTitle').textContent = `${state.calSelectedDate} のタスク（${selectedTasks.length}件）`;
+      document.getElementById('calDayList').innerHTML = selectedTasks.length
+        ? selectedTasks.map(renderCard).join('')
+        : '<div style="color:var(--muted);font-size:13px;">この日が期限のアクティブタスクはありません。</div>';
+
+      document.getElementById('calNoDueList').innerHTML = noDue.length
+        ? noDue.map(renderCard).join('')
+        : '<div style="color:var(--muted);font-size:13px;">期限なしタスクはありません。</div>';
+    }
+
+    window.selectCalendarDate = function (dateKey) {
+      state.calSelectedDate = dateKey;
+      renderCalendar();
+    };
+
     function render() {
       const locSelect = document.getElementById('locationFilter');
       const curLoc = locSelect.value;
@@ -821,6 +993,8 @@
       document.getElementById('activeList').innerHTML = active.length
         ? active.map(renderCard).join('')
         : '<div class="panel" style="color:var(--muted);">該当するアクティブタスクはありません。</div>';
+
+      renderCalendar();
 
       const completed = state.tasks.filter((t) => t.status === 'completed');
       document.getElementById('completedList').innerHTML = completed.length
@@ -1029,7 +1203,7 @@
       btn.onclick = () => {
         state.tab = btn.dataset.tab;
         document.querySelectorAll('nav.bottom button').forEach((b) => b.classList.toggle('active', b === btn));
-        ['active', 'completed', 'trash', 'settings'].forEach((t) => {
+        ['active', 'calendar', 'completed', 'trash', 'settings'].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== state.tab);
         });
         render();
@@ -1045,6 +1219,24 @@
       render();
     };
     document.getElementById('emptyTrashBtn').onclick = emptyTrash;
+
+    document.getElementById('calPrevBtn').onclick = () => {
+      state.calMonth -= 1;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
+      renderCalendar();
+    };
+    document.getElementById('calNextBtn').onclick = () => {
+      state.calMonth += 1;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
+      renderCalendar();
+    };
+    document.getElementById('calTodayBtn').onclick = () => {
+      const today = new Date();
+      state.calYear = today.getFullYear();
+      state.calMonth = today.getMonth();
+      state.calSelectedDate = toLocalDateKey(today);
+      renderCalendar();
+    };
 
     document.getElementById('saveGasConfigBtn').onclick = () => {
       saveGasConfig({
