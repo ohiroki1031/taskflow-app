@@ -80,6 +80,19 @@
     .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
     .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
 
+    /* 「＋ 追加」ボタンをウェブ・スマホ共通で大きくする */
+    #openAddBtn {
+      min-height: 44px;
+      padding: 10px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      border-radius: 12px;
+      letter-spacing: 0.02em;
+    }
+    #openAddBtn:hover {
+      filter: brightness(0.95);
+    }
+
     main { max-width: 900px; margin: 14px auto 0; padding: 0 14px; }
     .toolbar {
       display: flex;
@@ -322,8 +335,13 @@
     }
     .hidden { display: none !important; }
 
-    /* スマホ版：完了・編集・ゴミ箱ボタンを横並び＆大きくする */
+    /* スマホ版：追加ボタン・完了・編集・ゴミ箱ボタンを大きくする */
     @media (max-width: 640px) {
+      #openAddBtn {
+        min-height: 48px;
+        padding: 12px 22px;
+        font-size: 17px;
+      }
       .card {
         flex-direction: column;
         gap: 10px;
