@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TaskFlow — Personal Task Manager (GAS Sync)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #eef2f6;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --prio-high: #ef4444;
+      --prio-med: #f59e0b;
+      --prio-low: #3b82f6;
+      --radius: 14px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 88px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .sync-pill {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .sync-pill.ok { background: var(--ok-soft); color: var(--ok); border-color: #a7f3d0; }
+    .sync-pill.warn { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .sync-pill.err { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+
+    main { max-width: 900px; margin: 14px auto 0; padding: 0 14px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    select, input[type="text"], input[type="datetime-local"], input[type="date"], textarea {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--danger-soft); color: var(--danger); border-color: #fca5a5; }
+
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--prio-med);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .card.prio-high { border-left-color: var(--prio-high); }
+    .card.prio-medium { border-left-color: var(--prio-med); }
+    .card.prio-low { border-left-color: var(--prio-low); }
+    .card-body { flex: 1; min-width: 0; }
+    .card-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .card-title { font-weight: 700; font-size: 15px; word-break: break-word; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .badge.urgent { background: var(--danger); color: #fff; }
+    .badge.overdue { background: #7f1d1d; color: #fff; }
+    .badge.prio-high { background: #fee2e2; color: #b91c1c; }
+    .badge.prio-medium { background: #fef3c7; color: #b45309; }
+    .badge.prio-low { background: #dbeafe; color: #1d4ed8; }
+    .meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .memo { margin-top: 6px; font-size: 13px; color: #334155; white-space: pre-wrap; }
+    .actions { display: flex; flex-direction: column; gap: 6px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+    .panel h2 { margin: 0 0 10px; font-size: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    pre.log {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      max-height: 220px;
+      overflow: auto;
+      margin: 8px 0 0;
+    }
+
+    nav.bottom {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    nav.bottom button {
+      border: 0;
+      background: transparent;
+      padding: 10px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    nav.bottom button.active { color: var(--accent); background: var(--accent-soft); }
+
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0;
+      width: min(520px, calc(100vw - 24px));
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <h1>TaskFlow</h1>
+        <span id="syncPill" class="sync-pill">ローカルのみ</span>
+      </div>
+      <div class="row">
+        <button id="syncBtn" class="btn sm" type="button">同期</button>
+        <button id="openAddBtn" class="btn primary sm" type="button">＋ 追加</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-active">
+      <div class="toolbar">
+        <select id="sortSelect" aria-label="並び替え">
+          <option value="priority_due">優先度 → 期限順</option>
+          <option value="due_asc">期限が早い順</option>
+          <option value="updated_desc">更新が新しい順</option>
+        </select>
+        <select id="categoryFilter" aria-label="カテゴリー絞り込み">
+          <option value="">全カテゴリー</option>
+          <option value="研究">研究</option>
+          <option value="授業・RA">授業・RA</option>
+          <option value="バイト">バイト</option>
+          <option value="生活・手続き">生活・手続き</option>
+          <option value="その他">その他</option>
+        </select>
+        <select id="locationFilter" aria-label="場所絞り込み">
+          <option value="">全場所</option>
+        </select>
+        <button id="urgentOnlyBtn" class="chip" type="button">24時間以内のみ</button>
+      </div>
+      <div id="activeList" class="list"></div>
+    </section>
+
+    <section id="tab-completed" class="hidden">
+      <div id="completedList" class="list"></div>
+    </section>
+
+    <section id="tab-trash" class="hidden">
+      <div class="panel">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <strong>ゴミ箱（30日保持）</strong>
+            <div style="font-size:12px;color:var(--muted);">復元すると期限が未来のタスクは通知を再スケジュールします。完全削除はGASの <code>deletedIds</code> に記録されます。</div>
+          </div>
+          <button id="emptyTrashBtn" class="btn danger sm" type="button">すべて完全削除</button>
+        </div>
+      </div>
+      <div id="trashList" class="list"></div>
+    </section>
+
+    <section id="tab-settings" class="hidden">
+      <div class="panel">
+        <h2>GAS 同期設定</h2>
+        <div class="field">
+          <label for="gasEndpointInput">Webアプリ URL (endpoint)</label>
+          <input id="gasEndpointInput" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label for="gasTokenInput">秘密トークン (token)</label>
+          <input id="gasTokenInput" type="text" placeholder="CHANGE_THIS_TO_A_LONG_RANDOM_STRING" />
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button id="saveGasConfigBtn" class="btn primary sm" type="button">設定を保存</button>
+          <button id="pullNowBtn" class="btn sm" type="button">プル（取得）</button>
+          <button id="pushNowBtn" class="btn sm" type="button">プッシュ（送信）</button>
+        </div>
+        <div id="syncMetaText" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+      </div>
+
+      <div class="panel">
+        <h2>通知制御（24h / 3h / 開始時刻）</h2>
+        <div class="row">
+          <label><input id="globalMuteCheck" type="checkbox" /> アプリ全体の通知をミュート</label>
+          <button id="requestPermBtn" class="btn sm" type="button">ブラウザ通知許可</button>
+        </div>
+        <pre id="notifQueueLog" class="log"></pre>
+      </div>
+
+      <div class="panel">
+        <h2>バックアップ（JSON同梱 / CSV）</h2>
+        <div class="row">
+          <button id="exportJsonBtn" class="btn sm" type="button">JSON書き出し（ゴミ箱含む）</button>
+          <label class="btn sm" style="cursor:pointer;">
+            JSON読み込み <input id="importJsonInput" type="file" accept="application/json" hidden />
+          </label>
+          <button id="exportCsvBtn" class="btn sm" type="button">CSV書き出し（ゴミ箱除外）</button>
+        </div>
+        <pre id="syncLog" class="log"></pre>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button data-tab="active" class="active" type="button">アクティブ</button>
+    <button data-tab="completed" type="button">完了</button>
+    <button data-tab="trash" type="button">ゴミ箱</button>
+    <button data-tab="settings" type="button">同期・設定</button>
+  </nav>
+
+  <dialog id="taskDialog">
+    <form id="taskForm" method="dialog">
+      <div class="modal-body">
+        <h3 id="dialogTitle" style="margin:0;">タスク追加</h3>
+        <input type="hidden" id="taskIdInput" />
+        <div class="field">
+          <label for="titleInput">タイトル *</label>
+          <input id="titleInput" type="text" required placeholder="例：試薬発注・学会要旨提出" />
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1;">
+            <label for="priorityInput">優先度</label>
+            <select id="priorityInput">
+              <option value="high">高（赤）</option>
+              <option value="medium" selected>中（黄）</option>
+              <option value="low">低（青）</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1;">
+            <label for="categoryInput">カテゴリー</label>
+            <select id="categoryInput">
+              <option value="研究">研究</option>
+              <option value="授業・RA">授業・RA</option>
+              <option value="バイト">バイト</option>
+              <option value="生活・手続き">生活・手続き</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1;">
+            <label for="hasTimeInput">期限モード</label>
+            <select id="hasTimeInput">
+              <option value="true">日時指定（24h/3h/開始時通知）</option>
+              <option value="false">日付のみ</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1.4;">
+            <label for="dueInput">期限</label>
+            <input id="dueInput" type="datetime-local" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="locationInput">場所</label>
+          <input id="locationInput" type="text" list="locationSuggestions" placeholder="例：研究室、自宅、本郷キャンパス" />
+          <datalist id="locationSuggestions">
+            <option value="研究室"></option>
+            <option value="自宅"></option>
+            <option value="本郷キャンパス"></option>
+            <option value="移動中"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="memoInput">メモ</label>
+          <textarea id="memoInput" placeholder="補足や前提条件"></textarea>
+        </div>
+        <label style="font-size:13px;">
+          <input id="taskMuteInput" type="checkbox" /> このタスクの通知をミュート
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelDialogBtn">キャンセル</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const STORAGE_KEYS = {
+      tasks: 'taskflow_tasks_v1',
+      deletedIds: 'taskflow_deleted_ids_v1',
+      settings: 'taskflow_settings_v1',
+      gasConfig: 'taskflow_gas_config_v1',
+      syncState: 'taskflow_sync_state_v1',
+    };
+
+    const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+    const PRIO_RANK = { high: 0, medium: 1, low: 2 };
+    const PRIO_LABEL = { high: '高', medium: '中', low: '低' };
+
+    const GAS_CONFIG = loadGasConfig();
+
+    function loadGasConfig() {
+      const defaults = { endpoint: '', token: '' };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.gasConfig) || '{}');
+        return { ...defaults, ...saved };
+      } catch {
+        return defaults;
+      }
+    }
+
+    function saveGasConfig(cfg) {
+      GAS_CONFIG.endpoint = (cfg.endpoint || '').trim();
+      GAS_CONFIG.token = (cfg.token || '').trim();
+      localStorage.setItem(STORAGE_KEYS.gasConfig, JSON.stringify(GAS_CONFIG));
+    }
+
+    let state = {
+      tasks: loadJson(STORAGE_KEYS.tasks, []),
+      deletedIds: Array.from(new Set(loadJson(STORAGE_KEYS.deletedIds, []))),
+      settings: { globalMute: false, ...loadJson(STORAGE_KEYS.settings, {}) },
+      syncState: { pendingPush: false, lastSyncAt: null, lastError: null, ...loadJson(STORAGE_KEYS.syncState, {}) },
+      tab: 'active',
+      urgentOnly: false,
+      logs: [],
+      notifLogs: [],
+    };
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function persistLocal() {
+      localStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(state.tasks));
+      localStorage.setItem(STORAGE_KEYS.deletedIds, JSON.stringify(state.deletedIds));
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(state.settings));
+      localStorage.setItem(STORAGE_KEYS.syncState, JSON.stringify(state.syncState));
+    }
+
+    function addLog(msg) {
+      const line = `[${new Date().toLocaleTimeString('ja-JP')}] ${msg}`;
+      state.logs = [line, ...state.logs].slice(0, 60);
+      const el = document.getElementById('syncLog');
+      if (el) el.textContent = state.logs.join('\n');
+    }
+
+    function addNotifLog(msg) {
+      const line = `[${new Date().toLocaleTimeString('ja-JP')}] ${msg}`;
+      state.notifLogs = [line, ...state.notifLogs].slice(0, 40);
+    }
+
+    function cancelNotifications(taskId) {
+      addNotifLog(`CANCEL notifications for taskId=${taskId}`);
+    }
+
+    function scheduleNotifications(task) {
+      cancelNotifications(task.id);
+      if (task.status !== 'active' || !task.dueAt || !task.hasTime || task.notificationMuted || state.settings.globalMute) {
+        return [];
+      }
+      const dueMs = Date.parse(task.dueAt);
+      if (Number.isNaN(dueMs)) return [];
+      const now = Date.now();
+      const offsets = [
+        { label: '24h', ms: 24 * 3600 * 1000 },
+        { label: '3h', ms: 3 * 3600 * 1000 },
+        { label: 'start', ms: 0 },
+      ];
+      const scheduled = [];
+      for (const off of offsets) {
+        const fireAt = dueMs - off.ms;
+        if (fireAt > now) {
+          scheduled.push({ taskId: task.id, title: task.title, type: off.label, fireAt: new Date(fireAt).toISOString() });
+        }
+      }
+      return scheduled;
+    }
+
+    function computeNotificationQueue() {
+      const all = [];
+      for (const t of state.tasks) {
+        all.push(...scheduleNotifications(t));
+      }
+      all.sort((a, b) => Date.parse(a.fireAt) - Date.parse(b.fireAt));
+      return all;
+    }
+
+    function purgeExpiredTrash() {
+      const now = Date.now();
+      const kept = [];
+      let purgedCount = 0;
+      for (const t of state.tasks) {
+        if (t.status === 'trash' && t.deletedAt) {
+          const delMs = Date.parse(t.deletedAt);
+          if (!Number.isNaN(delMs) && now - delMs >= TRASH_RETENTION_MS) {
+            cancelNotifications(t.id);
+            recordDeletedId(t.id);
+            purgedCount++;
+            continue;
+          }
+        }
+        kept.push(t);
+      }
+      if (purgedCount > 0) {
+        state.tasks = kept;
+        state.syncState.pendingPush = true;
+        persistLocal();
+        addLog(`30日経過パージ: ${purgedCount}件を完全削除し deletedIds に追加`);
+      }
+    }
+
+    function recordDeletedId(id) {
+      if (!id) return;
+      if (!state.deletedIds.includes(id)) {
+        state.deletedIds.push(id);
+      }
+      state.tasks = state.tasks.filter((t) => t.id !== id);
+    }
+
+    function isGasConfigured() {
+      return Boolean(GAS_CONFIG.endpoint && GAS_CONFIG.token);
+    }
+
+    function mergeTasksByUpdatedAt(localTasks, remoteTasks, deletedIds) {
+      const delSet = new Set(deletedIds || []);
+      const map = new Map();
+
+      for (const t of localTasks || []) {
+        if (!t || !t.id || delSet.has(t.id)) continue;
+        map.set(t.id, t);
+      }
+      for (const r of remoteTasks || []) {
+        if (!r || !r.id || delSet.has(r.id)) continue;
+        const local = map.get(r.id);
+        const rTs = Date.parse(r.updatedAt || 0) || 0;
+        const lTs = local ? (Date.parse(local.updatedAt || 0) || 0) : -1;
+        if (!local || rTs >= lTs) {
+          map.set(r.id, r);
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    async function pullTasksFromSheet() {
+      if (!isGasConfigured()) throw new Error('GAS_CONFIG 未設定');
+      const sep = GAS_CONFIG.endpoint.includes('?') ? '&' : '?';
+      const url = `${GAS_CONFIG.endpoint}${sep}token=${encodeURIComponent(GAS_CONFIG.token)}`;
+      const res = await fetch(url, { method: 'GET' });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Pull failed');
+      return Array.isArray(data.tasks) ? data.tasks : [];
+    }
+
+    async function pushTasksToSheet(tasks, deletedIds = []) {
+      if (!isGasConfigured()) throw new Error('GAS_CONFIG 未設定');
+      const res = await fetch(GAS_CONFIG.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: GAS_CONFIG.token,
+          tasks,
+          deletedIds,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Push failed');
+      return Array.isArray(data.tasks) ? data.tasks : tasks;
+    }
+
+    async function syncWithGas(mode = 'both') {
+      if (!isGasConfigured()) {
+        updateSyncPill('warn', 'GAS未設定');
+        return;
+      }
+      updateSyncPill('warn', '同期中...');
+      try {
+        if (mode === 'pull' || mode === 'both') {
+          const remoteTasks = await pullTasksFromSheet();
+          state.tasks = mergeTasksByUpdatedAt(state.tasks, remoteTasks, state.deletedIds);
+          purgeExpiredTrash();
+          persistLocal();
+          addLog(`PULL成功: ${remoteTasks.length}件取得・マージ完了`);
+        }
+        if (mode === 'push' || mode === 'both') {
+          const idsToDelete = [...state.deletedIds];
+          const mergedServerTasks = await pushTasksToSheet(state.tasks, idsToDelete);
+          state.tasks = mergeTasksByUpdatedAt(state.tasks, mergedServerTasks, state.deletedIds);
+          const sentSet = new Set(idsToDelete);
+          state.deletedIds = state.deletedIds.filter((id) => !sentSet.has(id));
+          state.syncState.pendingPush = false;
+          addLog(`PUSH成功: tasks=${state.tasks.length}, deletedIds=${idsToDelete.length}件反映`);
+        }
+        state.syncState.lastSyncAt = new Date().toISOString();
+        state.syncState.lastError = null;
+        persistLocal();
+        updateSyncPill('ok', '同期済み');
+        render();
+      } catch (err) {
+        state.syncState.pendingPush = true;
+        state.syncState.lastError = err.message || String(err);
+        persistLocal();
+        updateSyncPill('err', '同期エラー（保留中）');
+        addLog(`同期エラー: ${state.syncState.lastError}`);
+      }
+    }
+
+    function updateSyncPill(kind, label) {
+      const pill = document.getElementById('syncPill');
+      pill.className = `sync-pill ${kind}`;
+      pill.textContent = label;
+    }
+
+    function getDueStatus(task) {
+      if (!task.dueAt) return null;
+      const dueMs = Date.parse(task.dueAt);
+      if (Number.isNaN(dueMs)) return null;
+      const diff = dueMs - Date.now();
+      if (diff < 0) return 'overdue';
+      if (diff <= 24 * 3600 * 1000) return 'urgent';
+      return null;
+    }
+
+    function formatDue(task) {
+      if (!task.dueAt) return '期限なし';
+      const d = new Date(task.dueAt);
+      if (Number.isNaN(d.getTime())) return task.dueAt;
+      return task.hasTime
+        ? d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : d.toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+    }
+
+    function createOrUpdateTask(payload) {
+      const nowIso = new Date().toISOString();
+      if (payload.id) {
+        state.tasks = state.tasks.map((t) =>
+          t.id === payload.id ? { ...t, ...payload, updatedAt: nowIso } : t
+        );
+        const updated = state.tasks.find((t) => t.id === payload.id);
+        if (updated) scheduleNotifications(updated);
+      } else {
+        const task = {
+          id: `tsk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          title: payload.title,
+          dueAt: payload.dueAt || null,
+          hasTime: Boolean(payload.hasTime),
+          priority: payload.priority || 'medium',
+          category: payload.category || 'その他',
+          location: payload.location || '',
+          memo: payload.memo || '',
+          status: 'active',
+          createdAt: nowIso,
+          completedAt: null,
+          deletedAt: null,
+          updatedAt: nowIso,
+          notificationMuted: Boolean(payload.notificationMuted),
+        };
+        state.tasks.unshift(task);
+        scheduleNotifications(task);
+      }
+      state.deletedIds = state.deletedIds.filter((id) => id !== payload.id);
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      syncWithGas('push');
+    }
+
+    function completeTask(id) {
+      const prev = state.tasks.find((t) => t.id === id);
+      if (!prev) return;
+      const nowIso = new Date().toISOString();
+      cancelNotifications(id);
+      state.tasks = state.tasks.map((t) =>
+        t.id === id ? { ...t, status: 'completed', completedAt: nowIso, updatedAt: nowIso } : t
+      );
+      state.syncState.pendingPush = true;
+      persistLocal();
+      showToast('完了に移動しました', () => {
+        state.tasks = state.tasks.map((t) =>
+          t.id === id ? { ...t, status: prev.status, completedAt: prev.completedAt, updatedAt: new Date().toISOString() } : t
+        );
+        const restored = state.tasks.find((t) => t.id === id);
+        if (restored) scheduleNotifications(restored);
+        persistLocal();
+        render();
+      });
+      render();
+      syncWithGas('push');
+    }
+
+    function moveToTrash(id) {
+      const prev = state.tasks.find((t) => t.id === id);
+      if (!prev) return;
+      const nowIso = new Date().toISOString();
+      cancelNotifications(id);
+      state.tasks = state.tasks.map((t) =>
+        t.id === id ? { ...t, status: 'trash', deletedAt: nowIso, updatedAt: nowIso } : t
+      );
+      state.syncState.pendingPush = true;
+      persistLocal();
+      showToast('ゴミ箱へ移動しました（通知解除済）', () => {
+        state.tasks = state.tasks.map((t) =>
+          t.id === id ? { ...t, status: prev.status, deletedAt: prev.deletedAt, updatedAt: new Date().toISOString() } : t
+        );
+        const restored = state.tasks.find((t) => t.id === id);
+        if (restored) scheduleNotifications(restored);
+        persistLocal();
+        render();
+      });
+      render();
+      syncWithGas('push');
+    }
+
+    function restoreFromTrash(id) {
+      const nowIso = new Date().toISOString();
+      state.tasks = state.tasks.map((t) =>
+        t.id === id ? { ...t, status: 'active', deletedAt: null, updatedAt: nowIso } : t
+      );
+      const restored = state.tasks.find((t) => t.id === id);
+      if (restored) scheduleNotifications(restored);
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      syncWithGas('push');
+    }
+
+    function permanentDelete(id) {
+      cancelNotifications(id);
+      recordDeletedId(id);
+      state.syncState.pendingPush = true;
+      persistLocal();
+      addLog(`完全削除: id=${id} を deletedIds に記録`);
+      render();
+      syncWithGas('push');
+    }
+
+    function emptyTrash() {
+      const trashItems = state.tasks.filter((t) => t.status === 'trash');
+      if (trashItems.length === 0) return;
+      for (const t of trashItems) {
+        cancelNotifications(t.id);
+        recordDeletedId(t.id);
+      }
+      state.syncState.pendingPush = true;
+      persistLocal();
+      addLog(`ゴミ箱一括削除: ${trashItems.length}件を deletedIds に記録`);
+      render();
+      syncWithGas('push');
+    }
+
+    function render() {
+      const locSelect = document.getElementById('locationFilter');
+      const curLoc = locSelect.value;
+      const locs = Array.from(new Set(state.tasks.filter((t) => t.status === 'active' && t.location).map((t) => t.location)));
+      locSelect.innerHTML = '<option value="">全場所</option>' + locs.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+      if (locs.includes(curLoc)) locSelect.value = curLoc;
+
+      const catFilter = document.getElementById('categoryFilter').value;
+      const locFilter = document.getElementById('locationFilter').value;
+      const sortMode = document.getElementById('sortSelect').value;
+
+      let active = state.tasks.filter((t) => t.status === 'active');
+      if (catFilter) active = active.filter((t) => t.category === catFilter);
+      if (locFilter) active = active.filter((t) => t.location === locFilter);
+      if (state.urgentOnly) active = active.filter((t) => getDueStatus(t) === 'urgent' || getDueStatus(t) === 'overdue');
+
+      active.sort((a, b) => {
+        if (sortMode === 'due_asc') return (Date.parse(a.dueAt || '9999') || 9e15) - (Date.parse(b.dueAt || '9999') || 9e15);
+        if (sortMode === 'updated_desc') return (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0);
+        const pDiff = (PRIO_RANK[a.priority] ?? 1) - (PRIO_RANK[b.priority] ?? 1);
+        if (pDiff !== 0) return pDiff;
+        return (Date.parse(a.dueAt || '9999') || 9e15) - (Date.parse(b.dueAt || '9999') || 9e15);
+      });
+
+      document.getElementById('activeList').innerHTML = active.length
+        ? active.map(renderCard).join('')
+        : '<div class="panel" style="color:var(--muted);">該当するアクティブタスクはありません。</div>';
+
+      const completed = state.tasks.filter((t) => t.status === 'completed');
+      document.getElementById('completedList').innerHTML = completed.length
+        ? completed.map(renderCard).join('')
+        : '<div class="panel" style="color:var(--muted);">完了履歴はありません。</div>';
+
+      const trash = state.tasks.filter((t) => t.status === 'trash');
+      document.getElementById('trashList').innerHTML = trash.length
+        ? trash.map(renderCard).join('')
+        : '<div class="panel" style="color:var(--muted);">ゴミ箱は空です。</div>';
+
+      document.getElementById('gasEndpointInput').value = GAS_CONFIG.endpoint;
+      document.getElementById('gasTokenInput').value = GAS_CONFIG.token;
+      document.getElementById('globalMuteCheck').checked = Boolean(state.settings.globalMute);
+      document.getElementById('syncMetaText').textContent =
+        `最終同期: ${state.syncState.lastSyncAt || '未実施'} / 保留deletedIds: ${state.deletedIds.length}件 / 未送信: ${state.syncState.pendingPush ? 'あり' : 'なし'}`;
+
+      const queue = computeNotificationQueue();
+      document.getElementById('notifQueueLog').textContent = queue.length
+        ? queue.map((q) => `${new Date(q.fireAt).toLocaleString('ja-JP')} [${q.type}] ${q.title}`).join('\n')
+        : '予約中の通知はありません。';
+      document.getElementById('syncLog').textContent = state.logs.join('\n');
+    }
+
+    function renderCard(t) {
+      const dueSt = getDueStatus(t);
+      const badges = [
+        `<span class="badge prio-${t.priority}">優先度: ${PRIO_LABEL[t.priority] || '中'}</span>`,
+        dueSt === 'urgent' ? '<span class="badge urgent">24時間以内</span>' : '',
+        dueSt === 'overdue' ? '<span class="badge overdue">期限切れ</span>' : '',
+      ].filter(Boolean).join('');
+
+      let actions = '';
+      if (t.status === 'active') {
+        actions = `
+          <button class="btn sm" onclick="completeTask('${t.id}')">完了</button>
+          <button class="btn sm" onclick="openEditDialog('${t.id}')">編集</button>
+          <button class="btn sm" onclick="moveToTrash('${t.id}')">ゴミ箱</button>
+        `;
+      } else if (t.status === 'completed') {
+        actions = `
+          <button class="btn sm" onclick="restoreFromTrash('${t.id}')">再有効化</button>
+          <button class="btn sm" onclick="moveToTrash('${t.id}')">ゴミ箱</button>
+        `;
+      } else {
+        const delMs = Date.parse(t.deletedAt || '');
+        const remDays = Number.isNaN(delMs) ? 30 : Math.max(0, Math.ceil((TRASH_RETENTION_MS - (Date.now() - delMs)) / 86400000));
+        actions = `
+          <span style="font-size:11px;color:var(--muted);">残${remDays}日</span>
+          <button class="btn sm" onclick="restoreFromTrash('${t.id}')">復元</button>
+          <button class="btn danger sm" onclick="permanentDelete('${t.id}')">完全削除</button>
+        `;
+      }
+
+      return `
+        <article class="card prio-${t.priority}">
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">${esc(t.title)}</span>
+              ${badges}
+            </div>
+            <div class="meta">
+              <span>期限: ${esc(formatDue(t))}</span>
+              <span>カテゴリー: ${esc(t.category || '-')}</span>
+              ${t.location ? `<span>場所: ${esc(t.location)}</span>` : ''}
+              ${t.notificationMuted ? '<span>🔕 個別ミュート</span>' : ''}
+            </div>
+            ${t.memo ? `<div class="memo">${esc(t.memo)}</div>` : ''}
+          </div>
+          <div class="actions">${actions}</div>
+        </article>
+      `;
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    const dialog = document.getElementById('taskDialog');
+    function openAddDialog() {
+      document.getElementById('dialogTitle').textContent = 'タスク追加';
+      document.getElementById('taskIdInput').value = '';
+      document.getElementById('titleInput').value = '';
+      document.getElementById('priorityInput').value = 'medium';
+      document.getElementById('categoryInput').value = '研究';
+      document.getElementById('hasTimeInput').value = 'true';
+      document.getElementById('dueInput').type = 'datetime-local';
+      document.getElementById('dueInput').value = '';
+      document.getElementById('locationInput').value = '';
+      document.getElementById('memoInput').value = '';
+      document.getElementById('taskMuteInput').checked = false;
+      dialog.showModal();
+    }
+
+    window.openEditDialog = function (id) {
+      const t = state.tasks.find((x) => x.id === id);
+      if (!t) return;
+      document.getElementById('dialogTitle').textContent = 'タスク編集';
+      document.getElementById('taskIdInput').value = t.id;
+      document.getElementById('titleInput').value = t.title;
+      document.getElementById('priorityInput').value = t.priority || 'medium';
+      document.getElementById('categoryInput').value = t.category || 'その他';
+      const hasTime = Boolean(t.hasTime);
+      document.getElementById('hasTimeInput').value = String(hasTime);
+      const dueInput = document.getElementById('dueInput');
+      dueInput.type = hasTime ? 'datetime-local' : 'date';
+      if (t.dueAt) {
+        const d = new Date(t.dueAt);
+        dueInput.value = hasTime
+          ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+          : d.toISOString().slice(0, 10);
+      } else {
+        dueInput.value = '';
+      }
+      document.getElementById('locationInput').value = t.location || '';
+      document.getElementById('memoInput').value = t.memo || '';
+      document.getElementById('taskMuteInput').checked = Boolean(t.notificationMuted);
+      dialog.showModal();
+    };
+
+    let toastTimer = null;
+    function showToast(msg, onUndo) {
+      const el = document.getElementById('toast');
+      el.innerHTML = `<span>${esc(msg)}</span>` + (onUndo ? '<button id="toastUndoBtn" class="btn sm">元に戻す</button>' : '');
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      if (onUndo) {
+        document.getElementById('toastUndoBtn').onclick = () => {
+          onUndo();
+          el.classList.add('hidden');
+        };
+      }
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('exportJsonBtn').onclick = () => {
+      const payload = {
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        tasks: state.tasks,
+        deletedIds: state.deletedIds,
+      };
+      downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+    };
+
+    document.getElementById('importJsonInput').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
+      const importedDeleted = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+      state.deletedIds = Array.from(new Set([...state.deletedIds, ...importedDeleted]));
+      state.tasks = mergeTasksByUpdatedAt(state.tasks, data.tasks, state.deletedIds);
+      purgeExpiredTrash();
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      addLog(`JSONインポート完了: ${data.tasks.length}件`);
+      e.target.value = '';
+    };
+
+    document.getElementById('exportCsvBtn').onclick = () => {
+      const rows = state.tasks.filter((t) => t.status !== 'trash');
+      const headers = ['id', 'title', 'dueAt', 'hasTime', 'priority', 'category', 'location', 'status', 'updatedAt'];
+      const csv = [headers.join(',')]
+        .concat(rows.map((t) => headers.map((h) => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(',')))
+        .join('\n');
+      downloadFile(`taskflow-tasks-${Date.now()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
+    };
+
+    document.getElementById('openAddBtn').onclick = openAddDialog;
+    document.getElementById('cancelDialogBtn').onclick = () => dialog.close();
+    document.getElementById('hasTimeInput').onchange = (e) => {
+      document.getElementById('dueInput').type = e.target.value === 'true' ? 'datetime-local' : 'date';
+    };
+    document.getElementById('taskForm').onsubmit = (e) => {
+      e.preventDefault();
+      const hasTime = document.getElementById('hasTimeInput').value === 'true';
+      const rawDue = document.getElementById('dueInput').value;
+      const dueAt = rawDue ? new Date(rawDue).toISOString() : null;
+      createOrUpdateTask({
+        id: document.getElementById('taskIdInput').value || undefined,
+        title: document.getElementById('titleInput').value.trim(),
+        priority: document.getElementById('priorityInput').value,
+        category: document.getElementById('categoryInput').value,
+        hasTime,
+        dueAt,
+        location: document.getElementById('locationInput').value.trim(),
+        memo: document.getElementById('memoInput').value,
+        notificationMuted: document.getElementById('taskMuteInput').checked,
+      });
+      dialog.close();
+    };
+
+    document.querySelectorAll('nav.bottom button').forEach((btn) => {
+      btn.onclick = () => {
+        state.tab = btn.dataset.tab;
+        document.querySelectorAll('nav.bottom button').forEach((b) => b.classList.toggle('active', b === btn));
+        ['active', 'completed', 'trash', 'settings'].forEach((t) => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== state.tab);
+        });
+        render();
+      };
+    });
+
+    ['sortSelect', 'categoryFilter', 'locationFilter'].forEach((id) => {
+      document.getElementById(id).onchange = render;
+    });
+    document.getElementById('urgentOnlyBtn').onclick = (e) => {
+      state.urgentOnly = !state.urgentOnly;
+      e.target.classList.toggle('active', state.urgentOnly);
+      render();
+    };
+    document.getElementById('emptyTrashBtn').onclick = emptyTrash;
+
+    document.getElementById('saveGasConfigBtn').onclick = () => {
+      saveGasConfig({
+        endpoint: document.getElementById('gasEndpointInput').value,
+        token: document.getElementById('gasTokenInput').value,
+      });
+      addLog('GAS設定を保存しました');
+      syncWithGas('both');
+    };
+    document.getElementById('syncBtn').onclick = () => syncWithGas('both');
+    document.getElementById('pullNowBtn').onclick = () => syncWithGas('pull');
+    document.getElementById('pushNowBtn').onclick = () => syncWithGas('push');
+
+    document.getElementById('globalMuteCheck').onchange = (e) => {
+      state.settings.globalMute = e.target.checked;
+      persistLocal();
+      render();
+    };
+    document.getElementById('requestPermBtn').onclick = async () => {
+      if ('Notification' in window) {
+        const perm = await Notification.requestPermission();
+        addLog(`通知権限: ${perm}`);
+      }
+    };
+
+    purgeExpiredTrash();
+    persistLocal();
+    updateSyncPill(isGasConfigured() ? 'warn' : '', isGasConfigured() ? '未同期' : 'ローカルのみ');
+    render();
+    if (isGasConfigured()) {
+      syncWithGas('both');
+    }
+  </script>
+</body>
+</html>
