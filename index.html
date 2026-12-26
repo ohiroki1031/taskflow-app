@@ -85,7 +85,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       align-items: center;
     }
     select, input[type="text"], input[type="datetime-local"], input[type="date"], textarea {
@@ -110,11 +110,44 @@
     }
     .chip.active { background: var(--danger-soft); color: var(--danger); border-color: #fca5a5; }
 
+    /* 色ラベル（凡例） */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .legend-dot.high { background: var(--prio-high); }
+    .legend-dot.medium { background: var(--prio-med); }
+    .legend-dot.low { background: var(--prio-low); }
+    .legend-pill {
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
     .list { display: flex; flex-direction: column; gap: 10px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 5px solid var(--prio-med);
+      border-left: 6px solid var(--prio-med);
       border-radius: var(--radius);
       padding: 12px 14px;
       box-shadow: var(--shadow);
@@ -122,23 +155,25 @@
       gap: 12px;
       align-items: flex-start;
     }
-    .card.prio-high { border-left-color: var(--prio-high); }
-    .card.prio-medium { border-left-color: var(--prio-med); }
-    .card.prio-low { border-left-color: var(--prio-low); }
+    .card.prio-high { background: #fff5f5; border-color: #fecaca; border-left-color: var(--prio-high); }
+    .card.prio-medium { background: #fffdf0; border-color: #fde68a; border-left-color: var(--prio-med); }
+    .card.prio-low { background: #f4f8ff; border-color: #bfdbfe; border-left-color: var(--prio-low); }
+
     .card-body { flex: 1; min-width: 0; }
     .card-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .card-title { font-weight: 700; font-size: 15px; word-break: break-word; }
     .badge {
       font-size: 11px;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
     }
     .badge.urgent { background: var(--danger); color: #fff; }
     .badge.overdue { background: #7f1d1d; color: #fff; }
-    .badge.prio-high { background: #fee2e2; color: #b91c1c; }
-    .badge.prio-medium { background: #fef3c7; color: #b45309; }
-    .badge.prio-low { background: #dbeafe; color: #1d4ed8; }
+    .badge.prio-high { background: #ef4444; color: #fff; }
+    .badge.prio-medium { background: #f59e0b; color: #fff; }
+    .badge.prio-low { background: #3b82f6; color: #fff; }
+
     .meta {
       margin-top: 6px;
       display: flex;
@@ -347,6 +382,12 @@
         </select>
         <button id="urgentOnlyBtn" class="chip" type="button">24時間以内のみ</button>
       </div>
+      <div class="legend" aria-label="優先度の色分け">
+        <span class="legend-item"><span class="legend-dot high"></span>高</span>
+        <span class="legend-item"><span class="legend-dot medium"></span>中</span>
+        <span class="legend-item"><span class="legend-dot low"></span>低</span>
+        <span class="legend-item"><span class="legend-pill">24時間以内</span>期限間近</span>
+      </div>
       <div id="activeList" class="list"></div>
     </section>
 
@@ -371,6 +412,11 @@
           <div class="cal-dow" style="color:var(--accent);">土</div>
         </div>
         <div id="calGrid" class="cal-grid"></div>
+        <div class="legend" style="margin-top:10px; margin-bottom:0;" aria-label="ドットの色分け">
+          <span class="legend-item"><span class="legend-dot high"></span>高</span>
+          <span class="legend-item"><span class="legend-dot medium"></span>中</span>
+          <span class="legend-item"><span class="legend-dot low"></span>低</span>
+        </div>
       </div>
 
       <div class="panel">
