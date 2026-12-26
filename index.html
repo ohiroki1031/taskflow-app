@@ -231,6 +231,26 @@
       box-shadow: 0 10px 30px rgba(0,0,0,0.25);
     }
     .hidden { display: none !important; }
+
+    /* スマホ版：完了・編集・ゴミ箱ボタンを横並び＆大きくする */
+    @media (max-width: 640px) {
+      .card {
+        flex-direction: column;
+        gap: 10px;
+      }
+      .actions {
+        flex-direction: row;
+        width: 100%;
+        gap: 8px;
+      }
+      .actions .btn.sm {
+        flex: 1;
+        min-height: 44px;
+        padding: 10px 8px;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+    }
   </style>
 </head>
 <body>
