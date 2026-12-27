@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>TaskFlow — Personal Task Manager (GAS Sync)</title>
   <style>
     :root {
@@ -108,6 +108,13 @@
       font-size: 16px;
       font-family: inherit;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+    input[type="date"], input[type="time"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
     }
     .toolbar select { width: auto; padding: 7px 9px; font-size: 13px; }
     textarea { min-height: 52px; resize: vertical; }
@@ -450,21 +457,23 @@
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
       max-height: calc(92dvh - 60px);
       overflow-y: auto;
     }
-    .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
     .field label { font-size: 11px; font-weight: 700; color: #334155; }
     .form-grid-2, .dt-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 7px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+      width: 100%;
     }
     .subtask-add-row {
       display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      width: 100%;
     }
     .modal-foot {
       display: flex;
@@ -502,24 +511,18 @@
       .actions .btn.sm { flex: 1; min-height: 44px; padding: 10px 8px; font-size: 14px; border-radius: 10px; }
       .cal-cell { min-height: 48px; }
 
-      /* iOS Safari の自動ズーム防止（16px以上）＋高さを抑える調整 */
       dialog select,
       dialog input[type="text"],
       dialog input[type="date"],
       dialog input[type="time"],
       dialog textarea {
         font-size: 16px;
-        padding: 6px 8px;
-        min-height: 36px;
+        padding: 7px 8px;
+        min-height: 38px;
         line-height: 1.25;
       }
-      dialog textarea {
-        min-height: 44px;
-      }
-      .subtask-add-row .btn.sm {
-        padding: 7px 10px;
-        white-space: nowrap;
-      }
+      dialog textarea { min-height: 46px; }
+      .subtask-add-row .btn.sm { padding: 7px 10px; white-space: nowrap; }
     }
   </style>
 </head>
@@ -749,13 +752,11 @@
     <button data-tab="settings" type="button">設定</button>
   </nav>
 
-  <!-- 閲覧（詳細表示）モーダル -->
   <dialog id="viewDialog">
     <div class="modal-body" id="viewDialogBody"></div>
     <div class="modal-foot" id="viewDialogFoot"></div>
   </dialog>
 
-  <!-- 追加・編集モーダル -->
   <dialog id="taskDialog">
     <form id="taskForm" method="dialog">
       <div class="modal-body">
@@ -1621,7 +1622,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 11, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 12, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
