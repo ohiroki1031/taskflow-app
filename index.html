@@ -99,13 +99,13 @@
       margin-bottom: 8px;
       align-items: center;
     }
-    select, input[type="text"], input[type="datetime-local"], input[type="date"], textarea {
+    select, input[type="text"], input[type="date"], input[type="time"], textarea {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      border-radius: 10px;
-      padding: 7px 9px;
-      font-size: 13px;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
       font-family: inherit;
     }
     textarea { min-height: 70px; resize: vertical; }
@@ -438,9 +438,14 @@
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
     }
     dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
-    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; max-height: 78vh; overflow: auto; }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; max-height: 78vh; overflow: auto; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 13px; font-weight: 700; color: #334155; }
+    .dt-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
     .modal-foot {
       display: flex;
       justify-content: flex-end;
@@ -757,14 +762,28 @@
             <label for="hasTimeInput">期限モード</label>
             <select id="hasTimeInput">
               <option value="true">日時指定（24h/3h/開始時通知）</option>
-              <option value="false">日付のみ</option>
+              <option value="false">日付のみ（終日）</option>
             </select>
           </div>
         </div>
 
-        <div class="field">
-          <label for="dueInput">期限</label>
-          <input id="dueInput" type="datetime-local" />
+        <div class="dt-grid">
+          <div class="field">
+            <label for="dueDateInput">開始日付</label>
+            <input id="dueDateInput" type="date" />
+          </div>
+          <div class="field" id="dueTimeField">
+            <label for="dueTimeInput">開始時間</label>
+            <input id="dueTimeInput" type="time" />
+          </div>
+          <div class="field">
+            <label for="endDateInput">終了日付（任意）</label>
+            <input id="endDateInput" type="date" />
+          </div>
+          <div class="field" id="endTimeField">
+            <label for="endTimeInput">終了時間（任意）</label>
+            <input id="endTimeInput" type="time" />
+          </div>
         </div>
 
         <div class="field">
@@ -848,6 +867,23 @@
       return `${y}-${m}-${d}`;
     }
 
+    function toLocalTimeKey(dateObj) {
+      const h = String(dateObj.getHours()).padStart(2, '0');
+      const min = String(dateObj.getMinutes()).padStart(2, '0');
+      return `${h}:${min}`;
+    }
+
+    function getDefaultDueRange() {
+      const start = new Date(Date.now() + 24 * 3600 * 1000);
+      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      return {
+        startDate: toLocalDateKey(start),
+        startTime: toLocalTimeKey(start),
+        endDate: toLocalDateKey(end),
+        endTime: toLocalTimeKey(end),
+      };
+    }
+
     function getDueStatus(task) {
       if (!task.dueAt) return null;
       const dueMs = Date.parse(task.dueAt);
@@ -872,7 +908,7 @@
         : [];
       const progressStatus = PROG_LABEL[t.progressStatus] ? t.progressStatus : 'not_started';
       const quadrant = normalizeQuadrant(t);
-      return { ...t, subtasks, progressStatus, quadrant };
+      return { ...t, subtasks, progressStatus, quadrant, endAt: t.endAt || null };
     }
 
     const nowDate = new Date();
@@ -1062,9 +1098,31 @@
       if (!task.dueAt) return '期限なし';
       const d = new Date(task.dueAt);
       if (Number.isNaN(d.getTime())) return task.dueAt;
-      return task.hasTime
+      const startStr = task.hasTime
         ? d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
         : d.toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+      if (task.endAt && task.hasTime) {
+        const e = new Date(task.endAt);
+        if (!Number.isNaN(e.getTime())) {
+          const sameDay = toLocalDateKey(d) === toLocalDateKey(e);
+          const endStr = sameDay
+            ? e.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
+            : e.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+          return `${startStr} 〜 ${endStr}`;
+        }
+      }
+      return startStr;
+    }
+
+    function combineDateTimeIso(dateStr, timeStr, hasTime) {
+      if (!dateStr) return null;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      if (!y || !m || !d) return null;
+      if (!hasTime) {
+        return new Date(y, m - 1, d, 0, 0, 0).toISOString();
+      }
+      const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
+      return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0).toISOString();
     }
 
     function createOrUpdateTask(payload) {
@@ -1080,6 +1138,7 @@
           id: `tsk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           title: payload.title,
           dueAt: payload.dueAt || null,
+          endAt: payload.endAt || null,
           hasTime: Boolean(payload.hasTime),
           quadrant: payload.quadrant || 'schedule',
           progressStatus: payload.progressStatus || 'not_started',
@@ -1243,7 +1302,6 @@
       });
     }
 
-    // 2×2の箱内タップ → まず詳細表示（閲覧）モーダルを開く
     function renderMiniTask(t) {
       const prog = t.progressStatus || 'not_started';
       const quad = normalizeQuadrant(t);
@@ -1422,6 +1480,12 @@
       if (!viewDialog.open) viewDialog.showModal();
     };
 
+    function syncTimeFieldsVisibility() {
+      const hasTime = document.getElementById('hasTimeInput').value === 'true';
+      document.getElementById('dueTimeField').classList.toggle('hidden', !hasTime);
+      document.getElementById('endTimeField').classList.toggle('hidden', !hasTime);
+    }
+
     function renderDraftSubtasks() {
       const el = document.getElementById('subtaskDraftList');
       if (!draftSubtasks.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted);">サブタスクはありません。</div>'; return; }
@@ -1432,6 +1496,7 @@
 
     const dialog = document.getElementById('taskDialog');
     function openAddDialog() {
+      const def = getDefaultDueRange();
       document.getElementById('dialogTitle').textContent = 'タスク追加';
       document.getElementById('taskIdInput').value = '';
       document.getElementById('titleInput').value = '';
@@ -1439,8 +1504,11 @@
       document.getElementById('progressInput').value = 'not_started';
       document.getElementById('categoryInput').value = '研究';
       document.getElementById('hasTimeInput').value = 'true';
-      document.getElementById('dueInput').type = 'datetime-local';
-      document.getElementById('dueInput').value = '';
+      document.getElementById('dueDateInput').value = def.startDate;
+      document.getElementById('dueTimeInput').value = def.startTime;
+      document.getElementById('endDateInput').value = def.endDate;
+      document.getElementById('endTimeInput').value = def.endTime;
+      syncTimeFieldsVisibility();
       document.getElementById('locationInput').value = '';
       document.getElementById('subtaskDraftInput').value = '';
       draftSubtasks = [];
@@ -1453,6 +1521,7 @@
     window.openEditDialog = function (id) {
       const t = state.tasks.find((x) => x.id === id);
       if (!t) return;
+      const def = getDefaultDueRange();
       document.getElementById('dialogTitle').textContent = 'タスク編集';
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('titleInput').value = t.title;
@@ -1461,12 +1530,26 @@
       document.getElementById('categoryInput').value = t.category || 'その他';
       const hasTime = Boolean(t.hasTime);
       document.getElementById('hasTimeInput').value = String(hasTime);
-      const dueInput = document.getElementById('dueInput');
-      dueInput.type = hasTime ? 'datetime-local' : 'date';
+
       if (t.dueAt) {
         const d = new Date(t.dueAt);
-        dueInput.value = hasTime ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : d.toISOString().slice(0, 10);
-      } else dueInput.value = '';
+        document.getElementById('dueDateInput').value = Number.isNaN(d.getTime()) ? def.startDate : toLocalDateKey(d);
+        document.getElementById('dueTimeInput').value = Number.isNaN(d.getTime()) ? def.startTime : toLocalTimeKey(d);
+      } else {
+        document.getElementById('dueDateInput').value = def.startDate;
+        document.getElementById('dueTimeInput').value = def.startTime;
+      }
+
+      if (t.endAt) {
+        const e = new Date(t.endAt);
+        document.getElementById('endDateInput').value = Number.isNaN(e.getTime()) ? document.getElementById('dueDateInput').value : toLocalDateKey(e);
+        document.getElementById('endTimeInput').value = Number.isNaN(e.getTime()) ? def.endTime : toLocalTimeKey(e);
+      } else {
+        document.getElementById('endDateInput').value = document.getElementById('dueDateInput').value;
+        document.getElementById('endTimeInput').value = def.endTime;
+      }
+      syncTimeFieldsVisibility();
+
       document.getElementById('locationInput').value = t.location || '';
       document.getElementById('subtaskDraftInput').value = '';
       draftSubtasks = (t.subtasks || []).map((s) => ({ ...s }));
@@ -1493,7 +1576,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 6, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 8, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
@@ -1504,7 +1587,7 @@
     };
     document.getElementById('exportCsvBtn').onclick = () => {
       const rows = state.tasks.filter((t) => t.status !== 'trash');
-      const headers = ['id', 'title', 'dueAt', 'hasTime', 'quadrant', 'progressStatus', 'category', 'location', 'status', 'updatedAt'];
+      const headers = ['id', 'title', 'dueAt', 'endAt', 'hasTime', 'quadrant', 'progressStatus', 'category', 'location', 'status', 'updatedAt'];
       const csv = [headers.join(',')].concat(rows.map((t) => headers.map((h) => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(','))).join('\n');
       downloadFile(`taskflow-tasks-${Date.now()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
     };
@@ -1515,18 +1598,29 @@
     };
     document.getElementById('openAddBtn').onclick = openAddDialog;
     document.getElementById('cancelDialogBtn').onclick = () => dialog.close();
-    document.getElementById('hasTimeInput').onchange = (e) => { document.getElementById('dueInput').type = e.target.value === 'true' ? 'datetime-local' : 'date'; };
+    document.getElementById('hasTimeInput').onchange = syncTimeFieldsVisibility;
+    document.getElementById('dueDateInput').onchange = (e) => {
+      const endDate = document.getElementById('endDateInput');
+      if (!endDate.value && e.target.value) endDate.value = e.target.value;
+    };
     document.getElementById('taskForm').onsubmit = (e) => {
       e.preventDefault();
       const hasTime = document.getElementById('hasTimeInput').value === 'true';
-      const rawDue = document.getElementById('dueInput').value;
+      const dueDate = document.getElementById('dueDateInput').value;
+      const dueTime = document.getElementById('dueTimeInput').value;
+      const endDate = document.getElementById('endDateInput').value || dueDate;
+      const endTime = document.getElementById('endTimeInput').value;
+      const dueAt = combineDateTimeIso(dueDate, dueTime, hasTime);
+      const endAt = hasTime && endDate ? combineDateTimeIso(endDate, endTime, true) : null;
       createOrUpdateTask({
         id: document.getElementById('taskIdInput').value || undefined,
         title: document.getElementById('titleInput').value.trim(),
         quadrant: document.getElementById('quadrantInput').value,
         progressStatus: document.getElementById('progressInput').value,
         category: document.getElementById('categoryInput').value,
-        hasTime, dueAt: rawDue ? new Date(rawDue).toISOString() : null,
+        hasTime,
+        dueAt,
+        endAt,
         location: document.getElementById('locationInput').value.trim(),
         subtasks: draftSubtasks.map((s) => ({ ...s })),
         memo: document.getElementById('memoInput').value,
