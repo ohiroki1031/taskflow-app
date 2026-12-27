@@ -371,7 +371,6 @@
     .mini-due.urgent { color: #dc2626; }
     .mini-due.overdue { color: #7f1d1d; text-decoration: underline; }
 
-    /* 毎日やるチェックリスト */
     .daily-box {
       margin-top: 12px;
       background: var(--surface);
@@ -511,6 +510,22 @@
       gap: 10px;
       width: 100%;
     }
+    .date-picker-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: center;
+    }
+    .date-pick-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .date-pick-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
     dialog input[type="date"],
     dialog input[type="time"] {
       min-height: 44px;
@@ -532,6 +547,51 @@
       background: var(--surface-2);
       flex-wrap: wrap;
     }
+
+    /* PC版：大きい日付選択ポップオーバー */
+    .big-cal-popover {
+      position: fixed;
+      z-index: 100;
+      width: 340px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.25);
+      padding: 12px;
+    }
+    .big-cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .big-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .big-cal-dow {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+    .big-cal-day {
+      height: 38px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: var(--surface-2);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .big-cal-day:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .big-cal-day.other { opacity: 0.38; background: transparent; }
+    .big-cal-day.selected { background: var(--accent); color: #fff; }
 
     .toast {
       position: fixed;
@@ -558,6 +618,7 @@
       .actions { flex-direction: row; width: 100%; gap: 8px; flex-wrap: wrap; }
       .actions .btn.sm { flex: 1; min-height: 44px; padding: 10px 8px; font-size: 14px; border-radius: 10px; }
       .cal-cell { min-height: 48px; }
+      .date-pick-btn, .big-cal-popover { display: none !important; }
 
       dialog .dt-grid { grid-template-columns: 1fr; gap: 6px; }
       dialog .form-grid-2 { grid-template-columns: 1fr; gap: 6px; }
@@ -687,7 +748,6 @@
         </div>
       </div>
 
-      <!-- 毎日やるチェックリスト（日付が変わると自動リセット） -->
       <section class="daily-box" aria-label="毎日やるチェックリスト">
         <div class="daily-head">
           <div>
@@ -876,7 +936,10 @@
         <div class="dt-grid">
           <div class="field">
             <label for="dueDateInput">開始日付</label>
-            <input id="dueDateInput" type="date" />
+            <div class="date-picker-wrap">
+              <input id="dueDateInput" type="date" />
+              <button type="button" class="date-pick-btn" data-target-date="dueDateInput" title="大きいカレンダーで選択">📅</button>
+            </div>
           </div>
           <div class="field" id="dueTimeField">
             <label for="dueTimeInput">開始時間</label>
@@ -884,7 +947,10 @@
           </div>
           <div class="field">
             <label for="endDateInput">終了日付（任意）</label>
-            <input id="endDateInput" type="date" />
+            <div class="date-picker-wrap">
+              <input id="endDateInput" type="date" />
+              <button type="button" class="date-pick-btn" data-target-date="endDateInput" title="大きいカレンダーで選択">📅</button>
+            </div>
           </div>
           <div class="field" id="endTimeField">
             <label for="endTimeInput">終了時間（任意）</label>
@@ -927,6 +993,7 @@
     </form>
   </dialog>
 
+  <div id="bigCalPopover" class="big-cal-popover hidden" role="dialog" aria-label="カレンダー選択"></div>
   <div id="toast" class="toast hidden"></div>
 
   <script>
@@ -983,22 +1050,13 @@
     function loadDailyState() {
       const todayKey = toLocalDateKey(new Date());
       const raw = loadJson(STORAGE_KEYS.daily, null);
-      if (!raw || typeof raw !== 'object') {
-        return { lastResetDate: todayKey, items: [] };
-      }
+      if (!raw || typeof raw !== 'object') return { lastResetDate: todayKey, items: [] };
       const items = Array.isArray(raw.items) ? raw.items : [];
-      if (raw.lastResetDate !== todayKey) {
-        return {
-          lastResetDate: todayKey,
-          items: items.map((it) => ({ ...it, done: false })),
-        };
-      }
+      if (raw.lastResetDate !== todayKey) return { lastResetDate: todayKey, items: items.map((it) => ({ ...it, done: false })) };
       return { lastResetDate: todayKey, items };
     }
 
-    function saveDailyState() {
-      localStorage.setItem(STORAGE_KEYS.daily, JSON.stringify(state.daily));
-    }
+    function saveDailyState() { localStorage.setItem(STORAGE_KEYS.daily, JSON.stringify(state.daily)); }
 
     function getDefaultDueRange() {
       const start = new Date(Date.now() + 24 * 3600 * 1000);
@@ -1021,9 +1079,7 @@
       return null;
     }
 
-    function normalizeQuadrant(task) {
-      return QUAD_LABEL[task.quadrant] ? task.quadrant : 'schedule';
-    }
+    function normalizeQuadrant(task) { return QUAD_LABEL[task.quadrant] ? task.quadrant : 'schedule'; }
 
     function normalizeTask(t) {
       const subtasks = Array.isArray(t.subtasks)
@@ -1059,14 +1115,12 @@
 
     let draftSubtasks = [];
     let endManuallyEdited = false;
+    let bigCalTargetId = null;
+    let bigCalYear = nowDate.getFullYear();
+    let bigCalMonth = nowDate.getMonth();
 
     function loadJson(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
     }
 
     function persistLocal() {
@@ -1249,9 +1303,7 @@
       if (!dateStr) return null;
       const [y, m, d] = dateStr.split('-').map(Number);
       if (!y || !m || !d) return null;
-      if (!hasTime) {
-        return new Date(y, m - 1, d, 0, 0, 0).toISOString();
-      }
+      if (!hasTime) return new Date(y, m - 1, d, 0, 0, 0).toISOString();
       const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
       return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0).toISOString();
     }
@@ -1352,16 +1404,8 @@
       `).join('');
     }
 
-    window.toggleDailyItem = function (id) {
-      state.daily.items = state.daily.items.map((it) => (it.id === id ? { ...it, done: !it.done } : it));
-      saveDailyState();
-      renderDailyChecklist();
-    };
-    window.removeDailyItem = function (id) {
-      state.daily.items = state.daily.items.filter((it) => it.id !== id);
-      saveDailyState();
-      renderDailyChecklist();
-    };
+    window.toggleDailyItem = function (id) { state.daily.items = state.daily.items.map((it) => (it.id === id ? { ...it, done: !it.done } : it)); saveDailyState(); renderDailyChecklist(); };
+    window.removeDailyItem = function (id) { state.daily.items = state.daily.items.filter((it) => it.id !== id); saveDailyState(); renderDailyChecklist(); };
 
     function completeTask(id) {
       const prev = state.tasks.find((t) => t.id === id);
@@ -1656,6 +1700,78 @@
       if (!viewDialog.open) viewDialog.showModal();
     };
 
+    // PC版：大きいカレンダーポップオーバー
+    const bigCalPopover = document.getElementById('bigCalPopover');
+    function openBigCalPopover(targetInputId, anchorEl) {
+      if (window.innerWidth <= 640) return;
+      const inp = document.getElementById(targetInputId);
+      const cur = inp && inp.value ? new Date(inp.value + 'T00:00:00') : new Date();
+      bigCalTargetId = targetInputId;
+      bigCalYear = Number.isNaN(cur.getTime()) ? new Date().getFullYear() : cur.getFullYear();
+      bigCalMonth = Number.isNaN(cur.getTime()) ? new Date().getMonth() : cur.getMonth();
+      renderBigCalPopover();
+      const rect = anchorEl.getBoundingClientRect();
+      const left = Math.min(window.innerWidth - 356, Math.max(12, rect.left - 280));
+      const top = Math.min(window.innerHeight - 310, rect.bottom + 6);
+      bigCalPopover.style.left = `${left}px`;
+      bigCalPopover.style.top = `${top}px`;
+      bigCalPopover.classList.remove('hidden');
+    }
+
+    function renderBigCalPopover() {
+      const inp = document.getElementById(bigCalTargetId);
+      const selectedKey = inp ? inp.value : '';
+      const firstDay = new Date(bigCalYear, bigCalMonth, 1);
+      const startDate = new Date(bigCalYear, bigCalMonth, 1 - firstDay.getDay());
+      const dows = ['日', '月', '火', '水', '木', '金', '土'];
+      let cells = dows.map((d) => `<div class="big-cal-dow">${d}</div>`).join('');
+      for (let i = 0; i < 42; i++) {
+        const dt = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+        const key = toLocalDateKey(dt);
+        const isOther = dt.getMonth() !== bigCalMonth;
+        const isSel = key === selectedKey;
+        cells += `<button type="button" class="big-cal-day ${isOther ? 'other' : ''} ${isSel ? 'selected' : ''}" onclick="pickBigCalDate('${key}')">${dt.getDate()}</button>`;
+      }
+      bigCalPopover.innerHTML = `
+        <div class="big-cal-head">
+          <button type="button" class="btn sm" onclick="shiftBigCal(-1)">←</button>
+          <span>${bigCalYear}年 ${bigCalMonth + 1}月</span>
+          <button type="button" class="btn sm" onclick="shiftBigCal(1)">→</button>
+        </div>
+        <div class="big-cal-grid">${cells}</div>
+      `;
+    }
+
+    window.shiftBigCal = function (delta) {
+      bigCalMonth += delta;
+      if (bigCalMonth < 0) { bigCalMonth = 11; bigCalYear -= 1; }
+      if (bigCalMonth > 11) { bigCalMonth = 0; bigCalYear += 1; }
+      renderBigCalPopover();
+    };
+
+    window.pickBigCalDate = function (key) {
+      if (!bigCalTargetId) return;
+      const inp = document.getElementById(bigCalTargetId);
+      if (inp) {
+        inp.value = key;
+        inp.dispatchEvent(new Event('change'));
+      }
+      bigCalPopover.classList.add('hidden');
+      bigCalTargetId = null;
+    };
+
+    document.querySelectorAll('.date-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openBigCalPopover(btn.dataset.targetDate, btn);
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (!bigCalPopover.classList.contains('hidden') && !bigCalPopover.contains(e.target)) {
+        bigCalPopover.classList.add('hidden');
+      }
+    });
+
     function syncTimeFieldsVisibility() {
       const hasTime = document.getElementById('hasTimeInput').value === 'true';
       document.getElementById('dueTimeField').classList.toggle('hidden', !hasTime);
@@ -1664,11 +1780,7 @@
 
     function renderDraftSubtasks() {
       const el = document.getElementById('subtaskDraftList');
-      if (!draftSubtasks.length) {
-        el.innerHTML = '';
-        el.classList.add('hidden');
-        return;
-      }
+      if (!draftSubtasks.length) { el.innerHTML = ''; el.classList.add('hidden'); return; }
       el.classList.remove('hidden');
       el.innerHTML = draftSubtasks.map((s, i) => `<div class="subtask-item ${s.done ? 'done' : ''}"><label><input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleDraftSubtask(${i})" /><span>${esc(s.title)}</span></label><button type="button" class="btn sm" onclick="removeDraftSubtask(${i})">削除</button></div>`).join('');
     }
@@ -1679,6 +1791,7 @@
     window.openAddDialog = function (presetQuadrant) {
       const def = getDefaultDueRange();
       endManuallyEdited = false;
+      bigCalPopover.classList.add('hidden');
       document.getElementById('dialogTitle').textContent = 'タスク追加';
       document.getElementById('taskIdInput').value = '';
       document.getElementById('titleInput').value = '';
@@ -1705,6 +1818,7 @@
       if (!t) return;
       const def = getDefaultDueRange();
       endManuallyEdited = Boolean(t.endAt);
+      bigCalPopover.classList.add('hidden');
       document.getElementById('dialogTitle').textContent = 'タスク編集';
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('titleInput').value = t.title;
@@ -1758,7 +1872,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 14, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, daily: state.daily }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 15, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, daily: state.daily }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
@@ -1780,34 +1894,25 @@
       inp.value = ''; renderDraftSubtasks();
     };
     document.getElementById('addDailyBtn').onclick = () => {
-      const inp = document.getElementById('dailyInput');
-      const title = inp.value.trim();
-      if (!title) return;
+      const inp = document.getElementById('dailyInput'); const title = inp.value.trim(); if (!title) return;
       state.daily.items.push({ id: `dly_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, done: false });
-      inp.value = '';
-      saveDailyState();
-      renderDailyChecklist();
+      inp.value = ''; saveDailyState(); renderDailyChecklist();
     };
     document.getElementById('resetDailyNowBtn').onclick = () => {
       state.daily.items = state.daily.items.map((it) => ({ ...it, done: false }));
       state.daily.lastResetDate = toLocalDateKey(new Date());
-      saveDailyState();
-      renderDailyChecklist();
-      showToast('毎日やるチェックリストをリセットしました');
+      saveDailyState(); renderDailyChecklist(); showToast('毎日やるチェックリストをリセットしました');
     };
     document.getElementById('openAddBtn').onclick = () => openAddDialog('schedule');
-    document.getElementById('cancelDialogBtn').onclick = () => dialog.close();
+    document.getElementById('cancelDialogBtn').onclick = () => { bigCalPopover.classList.add('hidden'); dialog.close(); };
     document.getElementById('hasTimeInput').onchange = syncTimeFieldsVisibility;
-    document.getElementById('dueDateInput').onchange = () => {
-      if (!endManuallyEdited) syncEndToStartPlusOneHour();
-    };
-    document.getElementById('dueTimeInput').onchange = () => {
-      if (!endManuallyEdited) syncEndToStartPlusOneHour();
-    };
+    document.getElementById('dueDateInput').onchange = () => { if (!endManuallyEdited) syncEndToStartPlusOneHour(); };
+    document.getElementById('dueTimeInput').onchange = () => { if (!endManuallyEdited) syncEndToStartPlusOneHour(); };
     document.getElementById('endDateInput').onchange = () => { endManuallyEdited = true; };
     document.getElementById('endTimeInput').onchange = () => { endManuallyEdited = true; };
     document.getElementById('taskForm').onsubmit = (e) => {
       e.preventDefault();
+      bigCalPopover.classList.add('hidden');
       const hasTime = document.getElementById('hasTimeInput').value === 'true';
       const dueDate = document.getElementById('dueDateInput').value;
       const dueTime = document.getElementById('dueTimeInput').value;
@@ -1821,9 +1926,7 @@
         quadrant: document.getElementById('quadrantInput').value,
         progressStatus: document.getElementById('progressInput').value,
         category: document.getElementById('categoryInput').value,
-        hasTime,
-        dueAt,
-        endAt,
+        hasTime, dueAt, endAt,
         location: document.getElementById('locationInput').value.trim(),
         subtasks: draftSubtasks.map((s) => ({ ...s })),
         memo: document.getElementById('memoInput').value,
