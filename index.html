@@ -371,6 +371,48 @@
     .mini-due.urgent { color: #dc2626; }
     .mini-due.overdue { color: #7f1d1d; text-decoration: underline; }
 
+    /* 毎日やるチェックリスト */
+    .daily-box {
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+    }
+    .daily-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .daily-title { font-size: 14px; font-weight: 800; }
+    .daily-sub { font-size: 11px; color: var(--muted); }
+    .daily-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .daily-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
+    .daily-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .daily-item.done { background: var(--ok-soft); border-color: #a7f3d0; }
+    .daily-item.done span { text-decoration: line-through; color: var(--muted); }
+
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -447,27 +489,33 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 0;
-      width: min(560px, calc(100vw - 16px));
+      width: min(640px, calc(100vw - 16px));
       max-height: 92dvh;
       margin: auto;
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
     }
     dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
     .modal-body {
-      padding: 12px 14px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       max-height: calc(92dvh - 60px);
       overflow-y: auto;
     }
     .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden; }
-    .field label { font-size: 11px; font-weight: 700; color: #334155; }
+    .field label { font-size: 12px; font-weight: 700; color: #334155; }
     .form-grid-2, .dt-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      gap: 10px;
       width: 100%;
+    }
+    dialog input[type="date"],
+    dialog input[type="time"] {
+      min-height: 44px;
+      padding: 9px 12px;
+      font-size: 15px;
     }
     .subtask-add-row {
       display: grid;
@@ -479,7 +527,7 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      padding: 10px 14px;
+      padding: 10px 16px;
       border-top: 1px solid var(--border);
       background: var(--surface-2);
       flex-wrap: wrap;
@@ -638,6 +686,22 @@
           </div>
         </div>
       </div>
+
+      <!-- 毎日やるチェックリスト（日付が変わると自動リセット） -->
+      <section class="daily-box" aria-label="毎日やるチェックリスト">
+        <div class="daily-head">
+          <div>
+            <div class="daily-title">毎日やるチェックリスト</div>
+            <div id="dailyMeta" class="daily-sub">日付が変わると自動で未チェックに戻ります</div>
+          </div>
+          <button id="resetDailyNowBtn" class="btn sm" type="button">今すぐリセット</button>
+        </div>
+        <div class="subtask-add-row">
+          <input id="dailyInput" type="text" placeholder="毎日やる項目を追加（例：Duolingo、メール確認）" />
+          <button id="addDailyBtn" class="btn primary sm" type="button">追加</button>
+        </div>
+        <div id="dailyList" class="daily-list"></div>
+      </section>
     </section>
 
     <section id="tab-calendar" class="hidden">
@@ -872,6 +936,7 @@
       settings: 'taskflow_settings_v1',
       gasConfig: 'taskflow_gas_config_v1',
       syncState: 'taskflow_sync_state_v1',
+      daily: 'taskflow_daily_checklist_v1',
     };
 
     const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -913,6 +978,26 @@
       const h = String(dateObj.getHours()).padStart(2, '0');
       const min = String(dateObj.getMinutes()).padStart(2, '0');
       return `${h}:${min}`;
+    }
+
+    function loadDailyState() {
+      const todayKey = toLocalDateKey(new Date());
+      const raw = loadJson(STORAGE_KEYS.daily, null);
+      if (!raw || typeof raw !== 'object') {
+        return { lastResetDate: todayKey, items: [] };
+      }
+      const items = Array.isArray(raw.items) ? raw.items : [];
+      if (raw.lastResetDate !== todayKey) {
+        return {
+          lastResetDate: todayKey,
+          items: items.map((it) => ({ ...it, done: false })),
+        };
+      }
+      return { lastResetDate: todayKey, items };
+    }
+
+    function saveDailyState() {
+      localStorage.setItem(STORAGE_KEYS.daily, JSON.stringify(state.daily));
     }
 
     function getDefaultDueRange() {
@@ -959,6 +1044,7 @@
     let state = {
       tasks: loadJson(STORAGE_KEYS.tasks, []).map(normalizeTask),
       deletedIds: Array.from(new Set(loadJson(STORAGE_KEYS.deletedIds, []))),
+      daily: loadDailyState(),
       settings: { globalMute: false, defaultList, ...savedSettings },
       syncState: { pendingPush: false, lastSyncAt: null, lastError: null, ...loadJson(STORAGE_KEYS.syncState, {}) },
       tab: 'active',
@@ -972,6 +1058,7 @@
     };
 
     let draftSubtasks = [];
+    let endManuallyEdited = false;
 
     function loadJson(key, fallback) {
       try {
@@ -987,6 +1074,7 @@
       localStorage.setItem(STORAGE_KEYS.deletedIds, JSON.stringify(state.deletedIds));
       localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(state.settings));
       localStorage.setItem(STORAGE_KEYS.syncState, JSON.stringify(state.syncState));
+      saveDailyState();
     }
 
     function addLog(msg) {
@@ -1168,6 +1256,18 @@
       return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0).toISOString();
     }
 
+    function syncEndToStartPlusOneHour() {
+      const dueDate = document.getElementById('dueDateInput').value;
+      const dueTime = document.getElementById('dueTimeInput').value || '09:00';
+      if (!dueDate) return;
+      const [y, m, d] = dueDate.split('-').map(Number);
+      const [hh, mm] = dueTime.split(':').map(Number);
+      const start = new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0);
+      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      document.getElementById('endDateInput').value = toLocalDateKey(end);
+      document.getElementById('endTimeInput').value = toLocalTimeKey(end);
+    }
+
     function createOrUpdateTask(payload) {
       const nowIso = new Date().toISOString();
       if (payload.id) {
@@ -1229,6 +1329,38 @@
       persistLocal();
       render();
       syncWithGas('push');
+    };
+
+    function renderDailyChecklist() {
+      state.daily = loadDailyState();
+      const doneCount = state.daily.items.filter((x) => x.done).length;
+      document.getElementById('dailyMeta').textContent =
+        `基準日: ${state.daily.lastResetDate}（${doneCount}/${state.daily.items.length} 完了・翌日自動リセット）`;
+      const el = document.getElementById('dailyList');
+      if (!state.daily.items.length) {
+        el.innerHTML = '<div style="font-size:12px;color:var(--muted);">毎日やる項目はまだありません。</div>';
+        return;
+      }
+      el.innerHTML = state.daily.items.map((it) => `
+        <div class="daily-item ${it.done ? 'done' : ''}">
+          <label>
+            <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleDailyItem('${it.id}')" />
+            <span>${esc(it.title)}</span>
+          </label>
+          <button type="button" class="btn sm" onclick="removeDailyItem('${it.id}')">削除</button>
+        </div>
+      `).join('');
+    }
+
+    window.toggleDailyItem = function (id) {
+      state.daily.items = state.daily.items.map((it) => (it.id === id ? { ...it, done: !it.done } : it));
+      saveDailyState();
+      renderDailyChecklist();
+    };
+    window.removeDailyItem = function (id) {
+      state.daily.items = state.daily.items.filter((it) => it.id !== id);
+      saveDailyState();
+      renderDailyChecklist();
     };
 
     function completeTask(id) {
@@ -1427,6 +1559,7 @@
 
       renderGroupedList(active);
       renderMatrix(active);
+      renderDailyChecklist();
       renderCalendar();
 
       const completed = state.tasks.filter((t) => t.status === 'completed');
@@ -1545,6 +1678,7 @@
     const dialog = document.getElementById('taskDialog');
     window.openAddDialog = function (presetQuadrant) {
       const def = getDefaultDueRange();
+      endManuallyEdited = false;
       document.getElementById('dialogTitle').textContent = 'タスク追加';
       document.getElementById('taskIdInput').value = '';
       document.getElementById('titleInput').value = '';
@@ -1570,6 +1704,7 @@
       const t = state.tasks.find((x) => x.id === id);
       if (!t) return;
       const def = getDefaultDueRange();
+      endManuallyEdited = Boolean(t.endAt);
       document.getElementById('dialogTitle').textContent = 'タスク編集';
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('titleInput').value = t.title;
@@ -1593,8 +1728,7 @@
         document.getElementById('endDateInput').value = Number.isNaN(e.getTime()) ? document.getElementById('dueDateInput').value : toLocalDateKey(e);
         document.getElementById('endTimeInput').value = Number.isNaN(e.getTime()) ? def.endTime : toLocalTimeKey(e);
       } else {
-        document.getElementById('endDateInput').value = document.getElementById('dueDateInput').value;
-        document.getElementById('endTimeInput').value = def.endTime;
+        syncEndToStartPlusOneHour();
       }
       syncTimeFieldsVisibility();
 
@@ -1624,12 +1758,13 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 13, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 14, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, daily: state.daily }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
       state.deletedIds = Array.from(new Set([...state.deletedIds, ...(Array.isArray(data.deletedIds) ? data.deletedIds : [])]));
       state.tasks = mergeTasksByUpdatedAt(state.tasks, data.tasks, state.deletedIds);
+      if (data.daily && Array.isArray(data.daily.items)) state.daily = { lastResetDate: toLocalDateKey(new Date()), items: data.daily.items };
       purgeExpiredTrash(); state.syncState.pendingPush = true; persistLocal(); render();
       addLog(`JSONインポート完了: ${data.tasks.length}件`); e.target.value = '';
     };
@@ -1644,13 +1779,33 @@
       draftSubtasks.push({ id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, done: false });
       inp.value = ''; renderDraftSubtasks();
     };
+    document.getElementById('addDailyBtn').onclick = () => {
+      const inp = document.getElementById('dailyInput');
+      const title = inp.value.trim();
+      if (!title) return;
+      state.daily.items.push({ id: `dly_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, done: false });
+      inp.value = '';
+      saveDailyState();
+      renderDailyChecklist();
+    };
+    document.getElementById('resetDailyNowBtn').onclick = () => {
+      state.daily.items = state.daily.items.map((it) => ({ ...it, done: false }));
+      state.daily.lastResetDate = toLocalDateKey(new Date());
+      saveDailyState();
+      renderDailyChecklist();
+      showToast('毎日やるチェックリストをリセットしました');
+    };
     document.getElementById('openAddBtn').onclick = () => openAddDialog('schedule');
     document.getElementById('cancelDialogBtn').onclick = () => dialog.close();
     document.getElementById('hasTimeInput').onchange = syncTimeFieldsVisibility;
-    document.getElementById('dueDateInput').onchange = (e) => {
-      const endDate = document.getElementById('endDateInput');
-      if (!endDate.value && e.target.value) endDate.value = e.target.value;
+    document.getElementById('dueDateInput').onchange = () => {
+      if (!endManuallyEdited) syncEndToStartPlusOneHour();
     };
+    document.getElementById('dueTimeInput').onchange = () => {
+      if (!endManuallyEdited) syncEndToStartPlusOneHour();
+    };
+    document.getElementById('endDateInput').onchange = () => { endManuallyEdited = true; };
+    document.getElementById('endTimeInput').onchange = () => { endManuallyEdited = true; };
     document.getElementById('taskForm').onsubmit = (e) => {
       e.preventDefault();
       const hasTime = document.getElementById('hasTimeInput').value === 'true';
