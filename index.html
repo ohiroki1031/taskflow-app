@@ -309,7 +309,9 @@
       gap: 6px;
       overflow: hidden;
       min-height: 0;
+      cursor: pointer;
     }
+    .quad-box:hover { border-color: #94a3b8; }
     .quad-box.q-do_first { border-top: 4px solid var(--quad-do_first); }
     .quad-box.q-delegate { border-top: 4px solid var(--quad-delegate); }
     .quad-box.q-schedule { border-top: 4px solid var(--quad-schedule); }
@@ -549,10 +551,10 @@
         <div class="axis-note">
           <span>X：左＝非重要 ／ 右＝重要</span>
           <span>Y：上＝緊急 ／ 下＝余裕</span>
-          <span>※タップで詳細表示</span>
+          <span>※空白タップで追加／タスクタップで詳細</span>
         </div>
         <div class="matrix-grid">
-          <div class="quad-box q-delegate">
+          <div class="quad-box q-delegate" onclick="openAddDialog('delegate')">
             <div class="quad-head">
               <div>
                 <div class="quad-title">緊急＆重要ではない</div>
@@ -562,7 +564,7 @@
             </div>
             <div id="qList-delegate" class="quad-scroll"></div>
           </div>
-          <div class="quad-box q-do_first">
+          <div class="quad-box q-do_first" onclick="openAddDialog('do_first')">
             <div class="quad-head">
               <div>
                 <div class="quad-title">重要＆緊急</div>
@@ -572,7 +574,7 @@
             </div>
             <div id="qList-do_first" class="quad-scroll"></div>
           </div>
-          <div class="quad-box q-eliminate">
+          <div class="quad-box q-eliminate" onclick="openAddDialog('eliminate')">
             <div class="quad-head">
               <div>
                 <div class="quad-title">余裕＆重要度低</div>
@@ -582,7 +584,7 @@
             </div>
             <div id="qList-eliminate" class="quad-scroll"></div>
           </div>
-          <div class="quad-box q-schedule">
+          <div class="quad-box q-schedule" onclick="openAddDialog('schedule')">
             <div class="quad-head">
               <div>
                 <div class="quad-title">重要＆緊急ではない</div>
@@ -656,8 +658,8 @@
       <div class="panel">
         <h2>表示設定</h2>
         <label style="font-size:13px; display:flex; align-items:center; gap:8px;">
-          <input id="defaultMatrixCheck" type="checkbox" checked />
-          アクティブ画面をデフォルトで 2×2 マトリックス表示にする
+          <input id="defaultListCheck" type="checkbox" />
+          デフォルトをリストに切り替える（オフで 2×2 マトリックス表示）
         </label>
       </div>
 
@@ -913,13 +915,14 @@
 
     const nowDate = new Date();
     const savedSettings = loadJson(STORAGE_KEYS.settings, {});
+    const defaultList = Boolean(savedSettings.defaultList);
     let state = {
       tasks: loadJson(STORAGE_KEYS.tasks, []).map(normalizeTask),
       deletedIds: Array.from(new Set(loadJson(STORAGE_KEYS.deletedIds, []))),
-      settings: { globalMute: false, defaultMatrix: true, ...savedSettings },
+      settings: { globalMute: false, defaultList, ...savedSettings },
       syncState: { pendingPush: false, lastSyncAt: null, lastError: null, ...loadJson(STORAGE_KEYS.syncState, {}) },
       tab: 'active',
-      viewMode: savedSettings.defaultMatrix === false ? 'list' : 'matrix',
+      viewMode: defaultList ? 'list' : 'matrix',
       urgentOnly: false,
       calYear: nowDate.getFullYear(),
       calMonth: nowDate.getMonth(),
@@ -1309,7 +1312,7 @@
       const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
       const subText = subs.length ? ` · ☑${subs.filter((s) => s.done).length}/${subs.length}` : '';
       return `
-        <button type="button" class="mini-task quad-${quad} prog-${prog}" onclick="openViewDialog('${t.id}')">
+        <button type="button" class="mini-task quad-${quad} prog-${prog}" onclick="event.stopPropagation(); openViewDialog('${t.id}')">
           <div class="mini-title">${esc(t.title)}</div>
           <div class="mini-meta">
             <span class="badge prog-${prog}">${PROG_LABEL[prog]}</span>
@@ -1351,7 +1354,7 @@
         document.getElementById(`qCount-${key}`).textContent = String(buckets[key].length);
         document.getElementById(`qList-${key}`).innerHTML = buckets[key].length
           ? buckets[key].map(renderMiniTask).join('')
-          : '<div style="color:var(--muted);font-size:11px;">なし</div>';
+          : '<div style="color:var(--muted);font-size:11px;">空白タップで追加</div>';
       }
     }
 
@@ -1391,7 +1394,7 @@
       const trash = state.tasks.filter((t) => t.status === 'trash');
       document.getElementById('trashList').innerHTML = trash.length ? trash.map(renderCard).join('') : '<div class="panel" style="color:var(--muted);">ゴミ箱は空です。</div>';
 
-      document.getElementById('defaultMatrixCheck').checked = Boolean(state.settings.defaultMatrix);
+      document.getElementById('defaultListCheck').checked = Boolean(state.settings.defaultList);
       document.getElementById('gasEndpointInput').value = GAS_CONFIG.endpoint;
       document.getElementById('gasTokenInput').value = GAS_CONFIG.token;
       document.getElementById('globalMuteCheck').checked = Boolean(state.settings.globalMute);
@@ -1495,12 +1498,12 @@
     window.removeDraftSubtask = function (i) { draftSubtasks.splice(i, 1); renderDraftSubtasks(); };
 
     const dialog = document.getElementById('taskDialog');
-    function openAddDialog() {
+    window.openAddDialog = function (presetQuadrant) {
       const def = getDefaultDueRange();
       document.getElementById('dialogTitle').textContent = 'タスク追加';
       document.getElementById('taskIdInput').value = '';
       document.getElementById('titleInput').value = '';
-      document.getElementById('quadrantInput').value = 'schedule';
+      document.getElementById('quadrantInput').value = QUAD_LABEL[presetQuadrant] ? presetQuadrant : 'schedule';
       document.getElementById('progressInput').value = 'not_started';
       document.getElementById('categoryInput').value = '研究';
       document.getElementById('hasTimeInput').value = 'true';
@@ -1516,7 +1519,7 @@
       document.getElementById('memoInput').value = '';
       document.getElementById('taskMuteInput').checked = false;
       dialog.showModal();
-    }
+    };
 
     window.openEditDialog = function (id) {
       const t = state.tasks.find((x) => x.id === id);
@@ -1576,7 +1579,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 8, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 9, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
@@ -1596,7 +1599,7 @@
       draftSubtasks.push({ id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, done: false });
       inp.value = ''; renderDraftSubtasks();
     };
-    document.getElementById('openAddBtn').onclick = openAddDialog;
+    document.getElementById('openAddBtn').onclick = () => openAddDialog('schedule');
     document.getElementById('cancelDialogBtn').onclick = () => dialog.close();
     document.getElementById('hasTimeInput').onchange = syncTimeFieldsVisibility;
     document.getElementById('dueDateInput').onchange = (e) => {
@@ -1630,9 +1633,9 @@
     };
     document.getElementById('viewListBtn').onclick = () => { state.viewMode = 'list'; render(); };
     document.getElementById('viewMatrixBtn').onclick = () => { state.viewMode = 'matrix'; render(); };
-    document.getElementById('defaultMatrixCheck').onchange = (e) => {
-      state.settings.defaultMatrix = e.target.checked;
-      state.viewMode = e.target.checked ? 'matrix' : 'list';
+    document.getElementById('defaultListCheck').onchange = (e) => {
+      state.settings.defaultList = e.target.checked;
+      state.viewMode = e.target.checked ? 'list' : 'matrix';
       persistLocal(); render();
     };
     document.querySelectorAll('nav.bottom button').forEach((btn) => {
