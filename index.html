@@ -99,7 +99,7 @@
       margin-bottom: 8px;
       align-items: center;
     }
-    select, input[type="text"], input[type="date"], input[type="time"], textarea {
+    select, input[type="text"], input[type="time"], textarea {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
@@ -111,7 +111,7 @@
       min-width: 0;
       max-width: 100%;
     }
-    input[type="date"], input[type="time"] {
+    input[type="time"] {
       -webkit-appearance: none;
       appearance: none;
       display: block;
@@ -534,7 +534,6 @@
       cursor: pointer;
     }
     .date-pick-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
-    dialog input[type="date"],
     dialog input[type="time"] {
       min-height: 44px;
       padding: 9px 12px;
@@ -556,28 +555,24 @@
       flex-wrap: wrap;
     }
 
-    .big-cal-popover {
-      position: fixed;
-      z-index: 100;
-      width: 340px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.25);
-      padding: 12px;
+    /* 大きいカレンダー（<dialog> で最前面に表示） */
+    #bigCalDialog {
+      width: min(380px, calc(100vw - 24px));
+      padding: 14px;
+      border-radius: 16px;
     }
     .big-cal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       font-weight: 800;
-      font-size: 15px;
+      font-size: 16px;
     }
     .big-cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
+      gap: 5px;
     }
     .big-cal-dow {
       text-align: center;
@@ -587,11 +582,11 @@
       padding: 4px 0;
     }
     .big-cal-day {
-      height: 38px;
+      height: 42px;
       border: 1px solid transparent;
-      border-radius: 9px;
+      border-radius: 10px;
       background: var(--surface-2);
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--text);
       cursor: pointer;
@@ -599,6 +594,12 @@
     .big-cal-day:hover { background: var(--accent-soft); border-color: var(--accent); }
     .big-cal-day.other { opacity: 0.38; background: transparent; }
     .big-cal-day.selected { background: var(--accent); color: #fff; }
+    .big-cal-foot {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 12px;
+      gap: 8px;
+    }
 
     .toast {
       position: fixed;
@@ -625,13 +626,11 @@
       .actions { flex-direction: row; width: 100%; gap: 8px; flex-wrap: wrap; }
       .actions .btn.sm { flex: 1; min-height: 44px; padding: 10px 8px; font-size: 14px; border-radius: 10px; }
       .cal-cell { min-height: 48px; }
-      .date-pick-btn, .big-cal-popover { display: none !important; }
 
       dialog .dt-grid { grid-template-columns: 1fr; gap: 6px; }
       dialog .form-grid-2 { grid-template-columns: 1fr; gap: 6px; }
       dialog select,
       dialog input[type="text"],
-      dialog input[type="date"],
       dialog input[type="time"],
       dialog textarea {
         font-size: 16px;
@@ -939,9 +938,9 @@
 
         <div class="dt-grid">
           <div class="field">
-            <label for="dueDateInput">開始日付</label>
+            <label for="dueDateInput">開始日付（YYYY-MM-DD）</label>
             <div class="date-picker-wrap">
-              <input id="dueDateInput" type="date" />
+              <input id="dueDateInput" type="text" inputmode="numeric" placeholder="2026-12-29" />
               <button type="button" class="date-pick-btn" data-target-date="dueDateInput" title="大きいカレンダーで選択">📅</button>
             </div>
           </div>
@@ -950,14 +949,14 @@
             <input id="dueTimeInput" type="time" />
           </div>
           <div class="field">
-            <label for="endDateInput">終了日付（任意）</label>
+            <label for="endDateInput">終了日付（YYYY-MM-DD）</label>
             <div class="date-picker-wrap">
-              <input id="endDateInput" type="date" />
+              <input id="endDateInput" type="text" inputmode="numeric" placeholder="2026-12-29" />
               <button type="button" class="date-pick-btn" data-target-date="endDateInput" title="大きいカレンダーで選択">📅</button>
             </div>
           </div>
           <div class="field" id="endTimeField">
-            <label for="endTimeInput">終了時間（任意）</label>
+            <label for="endTimeInput">終了時間</label>
             <input id="endTimeInput" type="time" />
           </div>
         </div>
@@ -997,7 +996,10 @@
     </form>
   </dialog>
 
-  <div id="bigCalPopover" class="big-cal-popover hidden" role="dialog" aria-label="カレンダー選択"></div>
+  <dialog id="bigCalDialog" aria-label="カレンダー選択">
+    <div id="bigCalContent"></div>
+  </dialog>
+
   <div id="toast" class="toast hidden"></div>
 
   <script>
@@ -1047,9 +1049,7 @@
       return cleaned.length ? cleaned : [...DEFAULT_CATEGORIES];
     }
 
-    function saveCategories() {
-      localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(state.categories));
-    }
+    function saveCategories() { localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(state.categories)); }
 
     function toLocalDateKey(dateObj) {
       const y = dateObj.getFullYear();
@@ -1062,6 +1062,15 @@
       const h = String(dateObj.getHours()).padStart(2, '0');
       const min = String(dateObj.getMinutes()).padStart(2, '0');
       return `${h}:${min}`;
+    }
+
+    function parseDateKey(str) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || '').trim());
+      if (!m) return null;
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      const dt = new Date(y, mo - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+      return dt;
     }
 
     function loadDailyState() {
@@ -1079,15 +1088,7 @@
       const base = new Date(Date.now() + 24 * 3600 * 1000);
       const mins = base.getMinutes();
       const addHours = mins <= 29 ? 1 : 2;
-      const start = new Date(
-        base.getFullYear(),
-        base.getMonth(),
-        base.getDate(),
-        base.getHours() + addHours,
-        0,
-        0,
-        0
-      );
+      const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), base.getHours() + addHours, 0, 0, 0);
       const end = new Date(start.getTime() + 60 * 60 * 1000);
       return {
         startDate: toLocalDateKey(start),
@@ -1330,21 +1331,20 @@
     }
 
     function combineDateTimeIso(dateStr, timeStr, hasTime) {
-      if (!dateStr) return null;
-      const [y, m, d] = dateStr.split('-').map(Number);
-      if (!y || !m || !d) return null;
-      if (!hasTime) return new Date(y, m - 1, d, 0, 0, 0).toISOString();
+      const dt = parseDateKey(dateStr);
+      if (!dt) return null;
+      const y = dt.getFullYear(), m = dt.getMonth(), d = dt.getDate();
+      if (!hasTime) return new Date(y, m, d, 0, 0, 0).toISOString();
       const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
-      return new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0).toISOString();
+      return new Date(y, m, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0).toISOString();
     }
 
     function syncEndToStartPlusOneHour() {
-      const dueDate = document.getElementById('dueDateInput').value;
+      const dt = parseDateKey(document.getElementById('dueDateInput').value);
+      if (!dt) return;
       const dueTime = document.getElementById('dueTimeInput').value || '09:00';
-      if (!dueDate) return;
-      const [y, m, d] = dueDate.split('-').map(Number);
       const [hh, mm] = dueTime.split(':').map(Number);
-      const start = new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0);
+      const start = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0);
       const end = new Date(start.getTime() + 60 * 60 * 1000);
       document.getElementById('endDateInput').value = toLocalDateKey(end);
       document.getElementById('endTimeInput').value = toLocalTimeKey(end);
@@ -1783,6 +1783,7 @@
         ${subs.length ? `<div class="subtasks"><div style="font-size:11px;font-weight:700;color:var(--muted);">サブタスク（${subs.filter((s) => s.done).length}/${subs.length} 完了）</div>${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><label><input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask('${t.id}', '${s.id}'); openViewDialog('${t.id}')" /><span>${esc(s.title)}</span></label></div>`).join('')}</div>` : ''}
       `;
       document.getElementById('viewDialogFoot').innerHTML = `
+        <button type="button" class="btn sm" onclick="viewDialog.close(); setProgress('${t.id}', 'in_progress')">着手</button>
         <button type="button" class="btn sm" onclick="viewDialog.close(); completeTask('${t.id}')">完了</button>
         <button type="button" class="btn sm" onclick="viewDialog.close(); moveToTrash('${t.id}')">ゴミ箱</button>
         <button type="button" class="btn sm" onclick="viewDialog.close()">閉じる</button>
@@ -1791,26 +1792,20 @@
       if (!viewDialog.open) viewDialog.showModal();
     };
 
-    const bigCalPopover = document.getElementById('bigCalPopover');
-    function openBigCalPopover(targetInputId, anchorEl) {
-      if (window.innerWidth <= 640) return;
+    const bigCalDialog = document.getElementById('bigCalDialog');
+    function openBigCalDialog(targetInputId) {
       const inp = document.getElementById(targetInputId);
-      const cur = inp && inp.value ? new Date(inp.value + 'T00:00:00') : new Date();
+      const cur = parseDateKey(inp ? inp.value : '') || new Date();
       bigCalTargetId = targetInputId;
-      bigCalYear = Number.isNaN(cur.getTime()) ? new Date().getFullYear() : cur.getFullYear();
-      bigCalMonth = Number.isNaN(cur.getTime()) ? new Date().getMonth() : cur.getMonth();
-      renderBigCalPopover();
-      const rect = anchorEl.getBoundingClientRect();
-      const left = Math.min(window.innerWidth - 356, Math.max(12, rect.left - 280));
-      const top = Math.min(window.innerHeight - 310, rect.bottom + 6);
-      bigCalPopover.style.left = `${left}px`;
-      bigCalPopover.style.top = `${top}px`;
-      bigCalPopover.classList.remove('hidden');
+      bigCalYear = cur.getFullYear();
+      bigCalMonth = cur.getMonth();
+      renderBigCalDialog();
+      if (!bigCalDialog.open) bigCalDialog.showModal();
     }
 
-    function renderBigCalPopover() {
+    function renderBigCalDialog() {
       const inp = document.getElementById(bigCalTargetId);
-      const selectedKey = inp ? inp.value : '';
+      const selectedKey = inp ? inp.value.trim() : '';
       const firstDay = new Date(bigCalYear, bigCalMonth, 1);
       const startDate = new Date(bigCalYear, bigCalMonth, 1 - firstDay.getDay());
       const dows = ['日', '月', '火', '水', '木', '金', '土'];
@@ -1822,13 +1817,17 @@
         const isSel = key === selectedKey;
         cells += `<button type="button" class="big-cal-day ${isOther ? 'other' : ''} ${isSel ? 'selected' : ''}" onclick="pickBigCalDate('${key}')">${dt.getDate()}</button>`;
       }
-      bigCalPopover.innerHTML = `
+      document.getElementById('bigCalContent').innerHTML = `
         <div class="big-cal-head">
           <button type="button" class="btn sm" onclick="shiftBigCal(-1)">←</button>
           <span>${bigCalYear}年 ${bigCalMonth + 1}月</span>
           <button type="button" class="btn sm" onclick="shiftBigCal(1)">→</button>
         </div>
         <div class="big-cal-grid">${cells}</div>
+        <div class="big-cal-foot">
+          <button type="button" class="btn sm" onclick="pickBigCalDate('${toLocalDateKey(new Date())}')">今日</button>
+          <button type="button" class="btn sm" onclick="bigCalDialog.close()">閉じる</button>
+        </div>
       `;
     }
 
@@ -1836,22 +1835,19 @@
       bigCalMonth += delta;
       if (bigCalMonth < 0) { bigCalMonth = 11; bigCalYear -= 1; }
       if (bigCalMonth > 11) { bigCalMonth = 0; bigCalYear += 1; }
-      renderBigCalPopover();
+      renderBigCalDialog();
     };
 
     window.pickBigCalDate = function (key) {
       if (!bigCalTargetId) return;
       const inp = document.getElementById(bigCalTargetId);
       if (inp) { inp.value = key; inp.dispatchEvent(new Event('change')); }
-      bigCalPopover.classList.add('hidden');
+      bigCalDialog.close();
       bigCalTargetId = null;
     };
 
     document.querySelectorAll('.date-pick-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => { e.stopPropagation(); openBigCalPopover(btn.dataset.targetDate, btn); });
-    });
-    document.addEventListener('click', (e) => {
-      if (!bigCalPopover.classList.contains('hidden') && !bigCalPopover.contains(e.target)) bigCalPopover.classList.add('hidden');
+      btn.addEventListener('click', (e) => { e.stopPropagation(); openBigCalDialog(btn.dataset.targetDate); });
     });
 
     function syncTimeFieldsVisibility() {
@@ -1873,7 +1869,6 @@
     window.openAddDialog = function (presetQuadrant) {
       const def = getDefaultDueRange();
       endManuallyEdited = false;
-      bigCalPopover.classList.add('hidden');
       document.getElementById('dialogTitle').textContent = 'タスク追加';
       document.getElementById('taskIdInput').value = '';
       document.getElementById('titleInput').value = '';
@@ -1900,7 +1895,6 @@
       if (!t) return;
       const def = getDefaultDueRange();
       endManuallyEdited = Boolean(t.endAt);
-      bigCalPopover.classList.add('hidden');
       document.getElementById('dialogTitle').textContent = 'タスク編集';
       document.getElementById('taskIdInput').value = t.id;
       document.getElementById('titleInput').value = t.title;
@@ -1958,7 +1952,7 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 17, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, categories: state.categories, daily: state.daily }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 18, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, categories: state.categories, daily: state.daily }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
@@ -2002,7 +1996,7 @@
       saveDailyState(); renderDailyChecklist(); showToast('毎日やるチェックリストをリセットしました');
     };
     document.getElementById('openAddBtn').onclick = () => openAddDialog('schedule');
-    document.getElementById('cancelDialogBtn').onclick = () => { bigCalPopover.classList.add('hidden'); dialog.close(); };
+    document.getElementById('cancelDialogBtn').onclick = () => dialog.close();
     document.getElementById('hasTimeInput').onchange = syncTimeFieldsVisibility;
     document.getElementById('dueDateInput').onchange = () => { if (!endManuallyEdited) syncEndToStartPlusOneHour(); };
     document.getElementById('dueTimeInput').onchange = () => { if (!endManuallyEdited) syncEndToStartPlusOneHour(); };
@@ -2010,13 +2004,13 @@
     document.getElementById('endTimeInput').onchange = () => { endManuallyEdited = true; };
     document.getElementById('taskForm').onsubmit = (e) => {
       e.preventDefault();
-      bigCalPopover.classList.add('hidden');
       const hasTime = document.getElementById('hasTimeInput').value === 'true';
       const dueDate = document.getElementById('dueDateInput').value;
       const dueTime = document.getElementById('dueTimeInput').value;
       const endDate = document.getElementById('endDateInput').value || dueDate;
       const endTime = document.getElementById('endTimeInput').value;
       const dueAt = combineDateTimeIso(dueDate, dueTime, hasTime);
+      if (dueDate && !dueAt) return alert('日付は YYYY-MM-DD 形式で入力してください');
       const endAt = hasTime && endDate ? combineDateTimeIso(endDate, endTime, true) : null;
       createOrUpdateTask({
         id: document.getElementById('taskIdInput').value || undefined,
