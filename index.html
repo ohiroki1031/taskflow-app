@@ -412,6 +412,14 @@
     .daily-item.done { background: var(--ok-soft); border-color: #a7f3d0; }
     .daily-item.done span { text-decoration: line-through; color: var(--muted); }
 
+    .cat-manage-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .cat-manage-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -548,7 +556,6 @@
       flex-wrap: wrap;
     }
 
-    /* PC版：大きい日付選択ポップオーバー */
     .big-cal-popover {
       position: fixed;
       z-index: 100;
@@ -675,14 +682,7 @@
           <option value="due_asc">期限が早い順</option>
           <option value="updated_desc">更新が新しい順</option>
         </select>
-        <select id="categoryFilter" aria-label="カテゴリー絞り込み">
-          <option value="">全カテゴリー</option>
-          <option value="研究">研究</option>
-          <option value="授業・RA">授業・RA</option>
-          <option value="バイト">バイト</option>
-          <option value="生活・手続き">生活・手続き</option>
-          <option value="その他">その他</option>
-        </select>
+        <select id="categoryFilter" aria-label="カテゴリー絞り込み"></select>
         <select id="locationFilter" aria-label="場所絞り込み">
           <option value="">全場所</option>
         </select>
@@ -830,6 +830,16 @@
       </div>
 
       <div class="panel">
+        <h2>カテゴリー管理</h2>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">追加・名前変更・削除ができます。削除されたカテゴリーのタスクは「その他」へ移動します。</div>
+        <div class="subtask-add-row">
+          <input id="newCategoryInput" type="text" placeholder="新しいカテゴリー名（例：学会・論文）" />
+          <button id="addCategoryBtn" class="btn primary sm" type="button">追加</button>
+        </div>
+        <div id="categoryManageList" class="cat-manage-list"></div>
+      </div>
+
+      <div class="panel">
         <h2>GAS 同期設定</h2>
         <div class="field">
           <label for="gasEndpointInput">Webアプリ URL (endpoint)</label>
@@ -916,13 +926,7 @@
         <div class="form-grid-2">
           <div class="field">
             <label for="categoryInput">カテゴリー</label>
-            <select id="categoryInput">
-              <option value="研究">研究</option>
-              <option value="授業・RA">授業・RA</option>
-              <option value="バイト">バイト</option>
-              <option value="生活・手続き">生活・手続き</option>
-              <option value="その他">その他</option>
-            </select>
+            <select id="categoryInput"></select>
           </div>
           <div class="field">
             <label for="hasTimeInput">期限モード</label>
@@ -1004,8 +1008,10 @@
       gasConfig: 'taskflow_gas_config_v1',
       syncState: 'taskflow_sync_state_v1',
       daily: 'taskflow_daily_checklist_v1',
+      categories: 'taskflow_categories_v1',
     };
 
+    const DEFAULT_CATEGORIES = ['研究', '授業・RA', 'バイト', '生活・手続き', 'その他'];
     const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
     const PROG_LABEL = { not_started: '未着手', in_progress: '進行中', waiting: '保留' };
     const QUAD_ORDER = ['delegate', 'do_first', 'eliminate', 'schedule'];
@@ -1034,6 +1040,17 @@
       localStorage.setItem(STORAGE_KEYS.gasConfig, JSON.stringify(GAS_CONFIG));
     }
 
+    function loadCategories() {
+      const raw = loadJson(STORAGE_KEYS.categories, null);
+      if (!Array.isArray(raw)) return [...DEFAULT_CATEGORIES];
+      const cleaned = Array.from(new Set(raw.map((c) => String(c || '').trim()).filter(Boolean)));
+      return cleaned.length ? cleaned : [...DEFAULT_CATEGORIES];
+    }
+
+    function saveCategories() {
+      localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(state.categories));
+    }
+
     function toLocalDateKey(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -1059,7 +1076,18 @@
     function saveDailyState() { localStorage.setItem(STORAGE_KEYS.daily, JSON.stringify(state.daily)); }
 
     function getDefaultDueRange() {
-      const start = new Date(Date.now() + 24 * 3600 * 1000);
+      const base = new Date(Date.now() + 24 * 3600 * 1000);
+      const mins = base.getMinutes();
+      const addHours = mins <= 29 ? 1 : 2;
+      const start = new Date(
+        base.getFullYear(),
+        base.getMonth(),
+        base.getDate(),
+        base.getHours() + addHours,
+        0,
+        0,
+        0
+      );
       const end = new Date(start.getTime() + 60 * 60 * 1000);
       return {
         startDate: toLocalDateKey(start),
@@ -1100,6 +1128,7 @@
     let state = {
       tasks: loadJson(STORAGE_KEYS.tasks, []).map(normalizeTask),
       deletedIds: Array.from(new Set(loadJson(STORAGE_KEYS.deletedIds, []))),
+      categories: loadCategories(),
       daily: loadDailyState(),
       settings: { globalMute: false, defaultList, ...savedSettings },
       syncState: { pendingPush: false, lastSyncAt: null, lastError: null, ...loadJson(STORAGE_KEYS.syncState, {}) },
@@ -1128,6 +1157,7 @@
       localStorage.setItem(STORAGE_KEYS.deletedIds, JSON.stringify(state.deletedIds));
       localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(state.settings));
       localStorage.setItem(STORAGE_KEYS.syncState, JSON.stringify(state.syncState));
+      saveCategories();
       saveDailyState();
     }
 
@@ -1320,6 +1350,64 @@
       document.getElementById('endTimeInput').value = toLocalTimeKey(end);
     }
 
+    function renderCategorySelects(selectedModalCategory) {
+      const filterEl = document.getElementById('categoryFilter');
+      const prevFilter = filterEl.value;
+      filterEl.innerHTML = '<option value="">全カテゴリー</option>' +
+        state.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (state.categories.includes(prevFilter)) filterEl.value = prevFilter;
+
+      const modalEl = document.getElementById('categoryInput');
+      const target = selectedModalCategory || modalEl.value || state.categories[0] || 'その他';
+      modalEl.innerHTML = state.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      modalEl.value = state.categories.includes(target) ? target : (state.categories[0] || 'その他');
+    }
+
+    function renderCategoryManager() {
+      const el = document.getElementById('categoryManageList');
+      el.innerHTML = state.categories.map((cat, idx) => `
+        <div class="cat-manage-row">
+          <input type="text" id="catEdit_${idx}" value="${esc(cat)}" aria-label="カテゴリー名" />
+          <button type="button" class="btn sm" onclick="renameCategory(${idx})">更新</button>
+          <button type="button" class="btn danger sm" onclick="deleteCategory(${idx})" ${state.categories.length <= 1 ? 'disabled' : ''}>削除</button>
+        </div>
+      `).join('');
+    }
+
+    window.renameCategory = function (idx) {
+      const oldName = state.categories[idx];
+      if (!oldName) return;
+      const inp = document.getElementById(`catEdit_${idx}`);
+      const nextName = (inp ? inp.value : '').trim();
+      if (!nextName) return alert('カテゴリー名を入力してください');
+      if (nextName === oldName) return;
+      if (state.categories.some((c, i) => i !== idx && c === nextName)) return alert('同じ名前のカテゴリーが既にあります');
+
+      state.categories[idx] = nextName;
+      const nowIso = new Date().toISOString();
+      state.tasks = state.tasks.map((t) => t.category === oldName ? { ...t, category: nextName, updatedAt: nowIso } : t);
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      showToast(`「${oldName}」を「${nextName}」に変更しました`);
+    };
+
+    window.deleteCategory = function (idx) {
+      if (state.categories.length <= 1) return alert('カテゴリーは最低1つ必要です');
+      const target = state.categories[idx];
+      if (!target) return;
+      if (!confirm(`カテゴリー「${target}」を削除しますか？該当タスクは別カテゴリーへ移動します。`)) return;
+
+      state.categories.splice(idx, 1);
+      const fallback = state.categories.includes('その他') ? 'その他' : state.categories[0];
+      const nowIso = new Date().toISOString();
+      state.tasks = state.tasks.map((t) => t.category === target ? { ...t, category: fallback, updatedAt: nowIso } : t);
+      state.syncState.pendingPush = true;
+      persistLocal();
+      render();
+      showToast(`「${target}」を削除しました`);
+    };
+
     function createOrUpdateTask(payload) {
       const nowIso = new Date().toISOString();
       if (payload.id) {
@@ -1338,7 +1426,7 @@
           quadrant: payload.quadrant || 'schedule',
           progressStatus: payload.progressStatus || 'not_started',
           subtasks: payload.subtasks || [],
-          category: payload.category || 'その他',
+          category: payload.category || state.categories[0] || 'その他',
           location: payload.location || '',
           memo: payload.memo || '',
           status: 'active',
@@ -1575,6 +1663,9 @@
     }
 
     function render() {
+      renderCategorySelects();
+      renderCategoryManager();
+
       const locSelect = document.getElementById('locationFilter');
       const curLoc = locSelect.value;
       const locs = Array.from(new Set(state.tasks.filter((t) => t.status === 'active' && t.location).map((t) => t.location)));
@@ -1700,7 +1791,6 @@
       if (!viewDialog.open) viewDialog.showModal();
     };
 
-    // PC版：大きいカレンダーポップオーバー
     const bigCalPopover = document.getElementById('bigCalPopover');
     function openBigCalPopover(targetInputId, anchorEl) {
       if (window.innerWidth <= 640) return;
@@ -1752,24 +1842,16 @@
     window.pickBigCalDate = function (key) {
       if (!bigCalTargetId) return;
       const inp = document.getElementById(bigCalTargetId);
-      if (inp) {
-        inp.value = key;
-        inp.dispatchEvent(new Event('change'));
-      }
+      if (inp) { inp.value = key; inp.dispatchEvent(new Event('change')); }
       bigCalPopover.classList.add('hidden');
       bigCalTargetId = null;
     };
 
     document.querySelectorAll('.date-pick-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openBigCalPopover(btn.dataset.targetDate, btn);
-      });
+      btn.addEventListener('click', (e) => { e.stopPropagation(); openBigCalPopover(btn.dataset.targetDate, btn); });
     });
     document.addEventListener('click', (e) => {
-      if (!bigCalPopover.classList.contains('hidden') && !bigCalPopover.contains(e.target)) {
-        bigCalPopover.classList.add('hidden');
-      }
+      if (!bigCalPopover.classList.contains('hidden') && !bigCalPopover.contains(e.target)) bigCalPopover.classList.add('hidden');
     });
 
     function syncTimeFieldsVisibility() {
@@ -1797,7 +1879,7 @@
       document.getElementById('titleInput').value = '';
       document.getElementById('quadrantInput').value = QUAD_LABEL[presetQuadrant] ? presetQuadrant : 'schedule';
       document.getElementById('progressInput').value = 'not_started';
-      document.getElementById('categoryInput').value = '研究';
+      renderCategorySelects(state.categories[0]);
       document.getElementById('hasTimeInput').value = 'true';
       document.getElementById('dueDateInput').value = def.startDate;
       document.getElementById('dueTimeInput').value = def.startTime;
@@ -1824,7 +1906,11 @@
       document.getElementById('titleInput').value = t.title;
       document.getElementById('quadrantInput').value = normalizeQuadrant(t);
       document.getElementById('progressInput').value = t.progressStatus || 'not_started';
-      document.getElementById('categoryInput').value = t.category || 'その他';
+      if (t.category && !state.categories.includes(t.category)) {
+        state.categories.push(t.category);
+        saveCategories();
+      }
+      renderCategorySelects(t.category);
       const hasTime = Boolean(t.hasTime);
       document.getElementById('hasTimeInput').value = String(hasTime);
 
@@ -1872,12 +1958,13 @@
       a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
     }
 
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 15, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, daily: state.daily }, null, 2), 'application/json');
+    document.getElementById('exportJsonBtn').onclick = () => downloadFile(`taskflow-backup-${Date.now()}.json`, JSON.stringify({ schemaVersion: 17, exportedAt: new Date().toISOString(), tasks: state.tasks, deletedIds: state.deletedIds, categories: state.categories, daily: state.daily }, null, 2), 'application/json');
     document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const data = JSON.parse(await file.text()); if (!Array.isArray(data.tasks)) return alert('不正なJSONです');
       state.deletedIds = Array.from(new Set([...state.deletedIds, ...(Array.isArray(data.deletedIds) ? data.deletedIds : [])]));
       state.tasks = mergeTasksByUpdatedAt(state.tasks, data.tasks, state.deletedIds);
+      if (Array.isArray(data.categories) && data.categories.length) state.categories = Array.from(new Set(data.categories.map(String)));
       if (data.daily && Array.isArray(data.daily.items)) state.daily = { lastResetDate: toLocalDateKey(new Date()), items: data.daily.items };
       purgeExpiredTrash(); state.syncState.pendingPush = true; persistLocal(); render();
       addLog(`JSONインポート完了: ${data.tasks.length}件`); e.target.value = '';
@@ -1887,6 +1974,17 @@
       const headers = ['id', 'title', 'dueAt', 'endAt', 'hasTime', 'quadrant', 'progressStatus', 'category', 'location', 'status', 'updatedAt'];
       const csv = [headers.join(',')].concat(rows.map((t) => headers.map((h) => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(','))).join('\n');
       downloadFile(`taskflow-tasks-${Date.now()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
+    };
+    document.getElementById('addCategoryBtn').onclick = () => {
+      const inp = document.getElementById('newCategoryInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      if (state.categories.includes(name)) return alert('同じカテゴリーが既にあります');
+      state.categories.push(name);
+      inp.value = '';
+      saveCategories();
+      render();
+      showToast(`カテゴリー「${name}」を追加しました`);
     };
     document.getElementById('addSubtaskDraftBtn').onclick = () => {
       const inp = document.getElementById('subtaskDraftInput'); const title = inp.value.trim(); if (!title) return;
